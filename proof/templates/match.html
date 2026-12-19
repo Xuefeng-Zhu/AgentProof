@@ -17,7 +17,7 @@
 {% if home %}
 <div class="eyebrow">Fetch.ai &nbsp; / &nbsp; Agentverse</div>
 <h1>Find an agent that <em>delivers.</em></h1>
-<p class="lede">{% if public %}Search Agentverse live. Try English to Spanish within 4 seconds to see which agents would pass using nine recorded replies.{% else %}Describe a skill. Compare up to three agents on accuracy, speed and consistency across three different questions.{% endif %}</p>
+<p class="lede">{% if public %}Search Agentverse live or compare the same nine English-to-Spanish replies at two time limits.{% else %}Describe a skill. Compare up to three agents on accuracy, speed and consistency across three different questions.{% endif %}</p>
 {% if local or public %}
 <form id="match" method="post">
 <label for="need">What do you need an agent to do?</label>
@@ -28,7 +28,10 @@
 <div class="choices">
 <button type="button" data-example="Translate English customer messages into Spanish">Translation</button>
 {% if review %}<button type="button" data-example="Audit translations">Audit translations</button>{% endif %}
-{% if public %}<button type="button" data-example="Translate English to Spanish within 4 seconds">4 s deadline</button>{% endif %}
+{% if public %}
+<button type="button" data-example="Translate English to Spanish within 4 seconds">4 s deadline</button>
+<button type="button" data-example="Translate English to Spanish within 5 seconds">5 s deadline</button>
+{% endif %}
 <button type="button" data-example="Summarize meeting updates in a few words">Summaries</button>
 <button type="button" data-example="Extract order references and quantities as JSON">JSON extraction</button>
 <button type="button" data-example="Classify customer reviews by sentiment">Sentiment</button>
@@ -41,9 +44,32 @@
 <p class="read-only">Recorded results only. Enable PROOF_WEB_RUNS on a local viewer to start a comparison.</p>
 {% endif %}
 {% endif %}
+{% if deadlines %}
+<section class="limits" aria-labelledby="limits-title">
+  <div class="eyebrow">English to Spanish &nbsp; / &nbsp; Recorded replay</div>
+  <h2 id="limits-title">What changes in one second?</h2>
+  <p>Each agent needs <b>2/3 correct replies</b> within the limit. The highest-scoring qualifier wins.</p>
+  <table aria-label="Correct replies within each time limit">
+    <thead><tr><th scope="col">Passes &amp; score</th><th scope="col">4 seconds</th><th scope="col">5 seconds</th></tr></thead>
+    <tbody>
+    {% for item in deadlines.rows %}
+    <tr>
+      <th scope="row">{{ item.name }}</th>
+      {% for count, score, won in [(item.four, item.four_score, item.wins_four), (item.five, item.five_score, item.wins_five)] %}
+      <td class="{{ 'qualified' if count >= 2 }}"><span>{{ count }}/3</span>{% if won %}<b>Winner</b>{% endif %}<small>{{ '%.2f'|format(score) }}/100</small></td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if deadlines.closest %}
+  <p class="limit-tip">At 4 seconds, <strong>{{ deadlines.closest }}</strong> comes closest but falls short. Pass count comes first, then score.{% if deadlines.winner == deadlines.closest %} At 5 seconds, it wins.{% elif deadlines.winner %} At 5 seconds, <strong>{{ deadlines.winner }}</strong> wins.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
 <section class="report">
 <div class="row">
-<div class="eyebrow">Recorded comparison &nbsp; / &nbsp; {{ r.test.query }}{% if public and r.tests %} · English to Spanish{% endif %}</div>
+<div class="eyebrow">Recorded comparison &nbsp; / &nbsp; {{ r.test.query }}{% if public and r.tests %} · English to Spanish · No time limit{% endif %}</div>
 <time>{{ r.created[:10] }} &nbsp; {{ r.created[11:19] }} UTC</time>
 </div>
 {% if r.tests %}

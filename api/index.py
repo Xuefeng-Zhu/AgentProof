@@ -49,6 +49,7 @@ def view(request, path, home=False):
             "home": home,
             "chat_url": CHAT_URL,
             "review": audit if path == SERIES else None,
+            "deadlines": deadlines if path == SERIES else None,
             "review_rows": reviewed(record, audit["nebius"]["labels"])
             if path == SERIES
             else [],
@@ -108,8 +109,74 @@ def replay(test):
     return evaluate_series(run)
 
 
-def lookup(need):
-    if need.strip().casefold().rstrip(".?!") in {
+def closest_candidate(rows):
+    # First minimize the shortfall, then keep the existing ranking as tiebreaker.
+    return max(rows, key=lambda c: (c["current"]["passed"], c["score"]))
+
+
+def compare_deadlines(short, long):
+    """Match the same agents across replays even when their rank changes."""
+    by_address = {c["address"]: c for c in long["checks"]}
+    rows = []
+    for c in short["checks"]:
+        other = by_address[c["address"]]
+        rows.append(
+            {
+                "name": c["name"],
+                "four": c["current"]["passed"],
+                "five": other["current"]["passed"],
+                "four_score": c["score"],
+                "five_score": other["score"],
+                "wins_four": c["address"] == short["recommended"],
+                "wins_five": c["address"] == long["recommended"],
+            }
+        )
+    return {
+        "rows": rows,
+        "closest": closest_candidate(short["checks"])["name"]
+        if not short["recommended"]
+        else None,
+        "winner": long["checks"][0]["name"] if long["recommended"] else None,
+    }
+
+
+# Both views use the same signed replies, scoring rules and empty history.
+examples = {ms: replay({**record["test"], "deadline_ms": ms}) for ms in (4000, 5000)}
+deadlines = compare_deadlines(examples[4000], examples[5000])
+
+
+def no_pick(rows, limit):
+    closest = closest_candidate(rows)
+    passes = closest["current"]["passed"]
+    budget = f" at {limit / 1000:g}s" if limit else ""
+    title = f"No recommendation{budget} · {closest['name']} came closest ({passes}/3)"
+    rule = "An agent needs 2/3 correct replies within the time limit."
+    if sum(c["current"]["passed"] == passes for c in rows) > 1:
+        rule += " Score breaks the tie on passes."
+    if limit and limit < 5000 and examples[5000]["recommended"]:
+        rule += " Try 5 seconds per reply."
+    return [title, rule]
+
+
+def inline_comparison():
+    """Compact text for chat clients without the web viewer's table."""
+    yield "Recorded passes and scores · 4s | 5s"
+    for item in deadlines["rows"]:
+        yield (
+            f"{item['name']} · {item['four']}/3 ({item['four_score']:.2f})"
+            f" | {item['five']}/3 ({item['five_score']:.2f})"
+        )
+    outcomes = [
+        f"{ms // 1000}s "
+        + (report["checks"][0]["name"] if report["recommended"] else "no pick")
+        for ms, report in examples.items()
+    ]
+    yield "Recorded winner · " + " | ".join(outcomes)
+
+
+def lookup(need, *, inline_passes=True):
+    command = need.strip().casefold().rstrip(".?!。？")
+    if command in {
         "audit translations",
         "review translations",
         "check translation evidence",
@@ -118,8 +185,15 @@ def lookup(need):
         "audit translations in agentproof",
     }:
         return summary(audit, record)
+    if command in {
+        "compare 4s and 5s",
+        "compare 4s vs 5s",
+        "对比4秒和5秒",
+    }:
+        need = "Translate English to Spanish within 4 seconds"
     tests = suite(need)
     test = tests[0].model_dump(exclude_none=True)
+    limit = test.get("deadline_ms")
     scored = replay(test)
     with httpx.Client(timeout=3) as client:
         if scored:
@@ -150,8 +224,11 @@ def lookup(need):
                     "https://agentverse.ai/agents/details/" + winner + "/profile"
                 )
             else:
-                lines.append("No recommendation · fewer than two passes per agent.")
-            limit = test.get("deadline_ms")
+                lines.extend(no_pick(rows, limit))
+            if winner and limit:
+                lines.append(
+                    "An agent needs 2/3 correct replies within the time limit."
+                )
             lines.append(
                 "English → Spanish · three recorded rounds · " + record["created"][:10]
             )
@@ -160,6 +237,9 @@ def lookup(need):
                 if limit
                 else "Signed result · includes one prior test per agent"
             )
+            if limit and inline_passes:
+                lines.extend(inline_comparison())
+                lines.append(f"Scores at {limit / 1000:g}s per reply")
             for c in rows:
                 s = c["current"]
                 timing = (
@@ -194,13 +274,14 @@ def lookup(need):
 
 
 @app.post("/comparisons")
-async def compare(order: Need, preview: bool = True):
+async def compare(order: Need, preview: bool = True, inline_passes: bool = True):
     if not preview:
         raise HTTPException(403, "Public comparisons are read-only.")
     try:
         return {
             "answer": await asyncio.wait_for(
-                asyncio.to_thread(lookup, order.need), timeout=9
+                asyncio.to_thread(lookup, order.need, inline_passes=inline_passes),
+                timeout=9,
             )
         }
     except MatchError as exc:

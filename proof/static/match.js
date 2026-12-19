@@ -25,7 +25,9 @@ if (form) {
     progress()
     const timer = setInterval(progress, 1000)
     try {
-      const response = await fetch('/comparisons?preview=' + preview, {
+      const params = new URLSearchParams({preview})
+      if (document.querySelector('.limits')) params.set('inline_passes', 'false')
+      const response = await fetch('/comparisons?' + params, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({need})
       })

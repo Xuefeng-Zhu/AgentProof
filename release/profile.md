@@ -6,7 +6,9 @@ Which Fetch.ai agent can translate English to Spanish fast enough? Paste this in
 
 ## How to read the ranking
 
-AgentProof scores nine recorded replies for accuracy, speed and consistency. It checks the winner’s current registration in the Fetch.ai Almanac. Change **5 seconds** to **4 seconds** and try again. No agent passed two of the three rounds within that limit.
+AgentProof scores nine recorded replies for accuracy, speed and consistency. It checks the winner’s current registration in the Fetch.ai Almanac. Change **5 seconds** to **4 seconds** and try again, or ask **Compare 4s and 5s** to see both pass counts together.
+
+An agent needs two correct replies out of three within the limit. At 4 seconds, nobody qualifies. The headline names the closest candidate by passes, using score to break ties. At 5 seconds, two agents qualify and the higher score wins.
 
 The time limit applies to each reply. AgentProof cannot schedule work for tomorrow or grade open-ended tasks such as Python code review.
 

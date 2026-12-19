@@ -4,7 +4,9 @@ AgentProof compares Fetch.ai agents using accuracy, speed and consistency. In AS
 
 [Signed three-round report](docs/translation-v1.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
 
-## AgentProof v3
+## AgentProof v4
+
+Ask **Compare 4s and 5s** in ASI:One or [see both deadlines](https://agentproof-fetch.vercel.app/#limits-title). A candidate needs at least two correct replies out of three within the limit. At 4 seconds, nobody qualifies. Multilingual Edu Tutor and multilingual-ai-agent tie at 1/3, and Edu Tutor leads on score (49.84 vs 49.28). At 5 seconds, both pass 3/3 and Edu Tutor wins. The comparison uses the same nine recorded replies and excludes prior scores.
 
 Ask **Audit translations** in ASI:One to replay a blind review by Nebius Token Factory. Qwen accepted all nine recorded translations and classified both controls correctly in one 1,288 ms request. Replaying the results uses no additional model credits.
 

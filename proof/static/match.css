@@ -95,6 +95,25 @@ details[open] summary::after{content:' −'}
 #match .response:not(:empty){background:#f3f6ff;border-left:3px solid var(--blue);padding:16px 20px;margin-top:18px;color:var(--ink);line-height:1.65}
 .response strong{display:block;font-size:18px;line-height:1.35;margin-bottom:6px}
 .response a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.limits{margin-top:28px;background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,26px)}
+.limits .eyebrow{margin:0}
+.limits h2{margin:8px 0;font-size:clamp(23px,3vw,29px);line-height:1.2}
+.limits p{font-size:15px;color:var(--muted)}
+.limits table{margin:16px 0;font-variant-numeric:tabular-nums}
+.limits tr>:first-child{width:46%;text-align:left}
+.limits tr>:not(:first-child){width:27%;text-align:center}
+.limits th,.limits td{padding:11px 8px}
+.limits thead th{background:#f0f3fa;font-weight:600;color:#374359}
+.limits td{font-size:15px;color:var(--muted)}
+.limits td small{display:block;margin-top:3px;font-size:11px;letter-spacing:-.35px}
+.limits .qualified{background:#ecf9f3;color:#046743;font-weight:700}
+.limits td b{display:inline-block;margin-left:8px;padding:2px 6px;border-radius:4px;background:#066643;color:white;font:600 12px system-ui}
+.limits .limit-tip{color:var(--ink);line-height:1.5}
+@media(max-width:600px){
+ .limits td b{display:block;width:fit-content;margin:4px auto 0;font-size:11px}
+ .limits th,.limits td{padding:9px 3px}
+ .limits tbody th{font-size:13px}
+}
 .review{margin-top:24px;background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,26px);overflow-wrap:anywhere}
 .review h2{font-size:clamp(21px,3vw,27px);line-height:1.2}
 .review h3,.review details{margin-top:20px}
