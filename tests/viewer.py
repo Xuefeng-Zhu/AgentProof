@@ -1,0 +1,32 @@
+"""Run against a local development server with PROOF_WEB_RUNS=1."""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from playwright.sync_api import expect, sync_playwright
+
+load_dotenv()
+
+out = Path("data")
+out.mkdir(exist_ok=True)
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel=os.getenv("BROWSER_CHANNEL") or None)
+    page = browser.new_page(viewport={"width": 1360, "height": 920})
+    page.goto("http://127.0.0.1:8765/")
+    page.screenshot(path=out / "home.png", full_page=True)
+    for target, verdict in [("broken", "FAIL"), ("sample", "PASS")]:
+        page.get_by_label("Target").select_option(target)
+        page.get_by_role("button", name="Run check").click()
+        expect(page.locator(".badge")).to_contain_text(verdict, timeout=20000)
+        page.wait_for_load_state()
+        print(page.url, verdict)
+        page.screenshot(path=out / (target + ".png"), full_page=True)
+        with page.expect_download() as download:
+            page.get_by_text("Download evidence").click()
+        assert download.value.path().stat().st_size > 1000
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.screenshot(path=out / (target + "-mobile.png"), full_page=True)
+        page.set_viewport_size({"width": 1360, "height": 920})
+    browser.close()

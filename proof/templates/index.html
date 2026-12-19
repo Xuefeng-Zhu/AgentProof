@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ r.verdict ~ ' · ' if r else '' }}Invoice export · ProofOfUse</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/run.js"></script>
+<body>
+{% set target = r.job.target if r else 'sample' %}
+{% set labels = {'sample':'Sample app', 'broken':'Broken sample', 'staging':'Staging app'} %}
+<header><div class="wrap nav"><a class="logo" href="/">
+<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>ProofOfUse</a>
+<div class="navlinks"><a href="/issuer">Issuer key ↗</a>{% if r and can_run %}<a href="/">New check +</a>{% endif %}</div></div></header>
+<main class="wrap">
+{% if r %}
+{% set base = '/r/' ~ r.id ~ '/' %}
+{% set passed = r.verdict == 'PASS' %}
+<div class="eyebrow">Evidence report &nbsp; / &nbsp; {{ labels[target] }}</div>
+<div class="headline"><h1>Invoice export</h1><a class="action" href="{{ base }}evidence.zip">Download evidence ↓</a></div>
+<div class="meta">{{ r.created[:10] }} &nbsp; {{ r.created[11:19] }} UTC <span>·</span> {{ r.backend|capitalize }} browser <span>·</span> {{ '%.2f'|format(r.ms/1000) }} s{% if r.planner %} · {{ r.planner.model }} · {{ r.planner.ms }} ms{% endif %}</div>
+<div class="layout">
+<section class="result {{ 'pass' if passed else 'fail' }}">
+<div class="row"><strong class="badge">{{ '✓' if passed else '×' }} {{ r.verdict }}</strong><small>{{ r.checks|selectattr('ok')|list|length }} / 4 MATCHED</small></div>
+<h2>{{ 'All four fields match.' if passed else 'The totals differ.' if r.reason=='Mismatch in Total' else r.reason }}</h2>
+{% if r.checks %}
+<table><thead><tr><th>Field</th><th>Expected</th><th>In PDF</th></tr></thead><tbody>
+{% for c in r.checks %}<tr class="{{ 'wrong' if not c.ok else '' }}"><th>{{ c.field }}</th><td>{{ c.expected }}</td><td>{{ c.actual }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+<div class="links"><a href="{{ base }}invoice.pdf">Invoice PDF ↓</a><a href="{{ base }}receipt.json">Receipt JSON ↗</a></div>
+</section>
+<section class="capture">
+<div class="row"><div class="dots">● ● ●</div><small>BROWSER CAPTURE</small><a href="{{ base }}form.png" aria-label="Open full screenshot">↗</a></div>
+<a href="{{ base }}form.png"><img alt="Form just before the export" src="{{ base }}form.png"></a>
+</section>
+</div>
+<details><summary>✓ &nbsp; Signature and files verified &nbsp; <small>ED25519</small></summary>
+<p>Verified against this server’s public key. Download the ZIP and use a previously trusted key for independent verification. The signature authenticates the issuer’s record, not the website’s identity.</p>
+<code>{{ r.issuer }}</code><p>Receipt ID &nbsp; {{ r.id }}</p></details>
+{% else %}
+<div class="eyebrow">Browser checks &nbsp; / &nbsp; 01</div>
+<div class="intro">
+<div><h1>Did the right<br>invoice <em>ship?</em></h1>
+<p>A download can succeed with the wrong total. Open a fresh browser, export an invoice and check the actual PDF against the order.</p></div>
+<div class="illustration" aria-hidden="true">
+<div class="sheet back"><small>01 / ORDER</small><b>$73.50</b></div>
+<div class="sheet front"><small>02 / PDF EXPORT</small><b>$72.50</b><span>− $1.00</span></div>
+</div></div>
+{% endif %}
+{% if can_run %}
+<form id="run">
+<div class="row"><h3>{{ 'Run another check' if r else 'Invoice export' }}</h3><small>{{ backend|upper }} BROWSER</small></div>
+<div class="controls">
+<label>Target<select name="target">{% for key,label in labels.items() %}{% if key!='staging' or staging %}<option value="{{ key }}" {{ 'selected' if key==target }}>{{ label }}</option>{% endif %}{% endfor %}</select></label>
+<label>Quantity<input type="number" min="1" max="99" required name="qty" value="{{ r.job.qty if r else 3 }}"></label>
+<label>Unit price ($)<input type="number" min="0" max="999.99" step="0.01" required name="price" value="{{ r.job.price if r else '24.50' }}"></label>
+<button class="action" type="submit">Run check &nbsp; →</button>
+</div>
+<div role="status">The broken sample subtracts $1 from the exported total. Both samples use synthetic data.</div>
+</form>
+{% elif not r %}<h3>Ask ProofOfUse in ASI:One</h3><code>check broken invoice 3 at $24.50</code>{% endif %}
+</main>
+<footer class="wrap">ProofOfUse &nbsp; / &nbsp; Invoice checks<span>01 &nbsp; — &nbsp; PDF</span></footer>
+</body></html>

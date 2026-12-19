@@ -1,0 +1,14 @@
+.venv/
+.cache/
+.env*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+data/
+.DS_Store
+*.pem
+*.key
+private_keys.json
+*_data.json
