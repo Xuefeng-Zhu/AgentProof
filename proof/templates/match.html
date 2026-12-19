@@ -27,6 +27,7 @@
 </div>
 <div class="choices">
 <button type="button" data-example="Translate English customer messages into Spanish">Translation</button>
+{% if review %}<button type="button" data-example="Audit translations">Audit translations</button>{% endif %}
 {% if public %}<button type="button" data-example="Translate English to Spanish within 4 seconds">4 s deadline</button>{% endif %}
 <button type="button" data-example="Summarize meeting updates in a few words">Summaries</button>
 <button type="button" data-example="Extract order references and quantities as JSON">JSON extraction</button>
@@ -71,6 +72,30 @@
 </article>
 {% endfor %}
 </div>
+{% endif %}
+{% if review %}
+{% set m = review.nebius %}
+<section class="review" aria-label="Translation review">
+  <div class="row"><div class="eyebrow">Recorded review &nbsp; / &nbsp; Nebius Token Factory</div>
+    <time>{{ m.started[:10] }} &nbsp; {{ m.started[11:19] }} UTC</time></div>
+  <h2>{{ review_rows|selectattr("meaning_ok")|list|length }} of 9 translations preserved the meaning</h2>
+  <p class="model">{{ m.model }} &nbsp;·&nbsp; {{ m.elapsed_ms }} ms &nbsp;·&nbsp; {{ m.input_tokens }} input / {{ m.output_tokens }} output tokens</p>
+  <p>The model saw only the phrases and replies. It accepted “Buenos días” for “Good morning” and rejected it for “Thank you”. These two checks are excluded from the nine replies and the ranking.</p>
+  {% if review.luxor %}
+  <h3>How tight can the deadline be?</h3>
+  <p>A Luxor sandbox replayed the response times. A candidate needs two replies that pass both checks within the limit.</p>
+  <div class="deadlines">{% for item in review.luxor.results %}
+    <div><b>{{ item.name }}</b><strong>{{ ('%.3f s'|format(item.minimum_ms/1000)) if item.minimum_ms is not none else "No qualifying limit" }}</strong>
+    <small>4 s · {{ item.passes['4000'] }}/3 &nbsp; &nbsp; 5 s · {{ item.passes['5000'] }}/3</small></div>
+  {% endfor %}</div>
+  {% endif %}
+  <details><summary>Inspect all nine judgments</summary>
+    {% for row in review_rows %}
+    <div class="judgment"><b>{{ row.name }}</b><span>{{ row.source }} → {{ row.translation }}</span><span>{{ row.ms }} ms</span><span>{{ 'Accepted' if row.meaning_ok else 'Rejected' }}</span></div>
+    {% endfor %}
+  </details>
+  <p class="notice">AgentProof signed this review. The original benchmark scores stay unchanged. <a href="/review.json">Signed review JSON ↗</a></p>
+</section>
 {% endif %}
 <div class="audit">
 <details><summary>✓ &nbsp; Signed report verified</summary>

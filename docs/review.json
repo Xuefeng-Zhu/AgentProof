@@ -1,0 +1,29 @@
+{
+  "report": {
+    "benchmark": "84e0740ae55c1fc4a703dda9",
+    "archive_sha256": "cf2ea18909d0be3b85a140a4e10e3d066c54d16d0a1432dc15a44530b064e843",
+    "nebius": {
+      "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+      "started": "2026-12-19T21:19:28.670+00:00",
+      "elapsed_ms": 1288,
+      "input_tokens": 283,
+      "output_tokens": 59,
+      "request_id_sha256": "8c0a1e1d421fd1a92a3f125685607d530acf775c93fc3c3c8b72c0548f76facb",
+      "input_sha256": "bd1b0642622926561ba5c6ec538540870d6aa7767845ec3042d06fe45d12aa63",
+      "labels": {
+        "r1": true,
+        "r2": true,
+        "r3": true,
+        "r10": false,
+        "r4": true,
+        "r5": true,
+        "r6": true,
+        "r11": true,
+        "r7": true,
+        "r8": true,
+        "r9": true
+      }
+    }
+  },
+  "signature": "IFtll//SJ4iUUgBl7vwpeP36QMnd8vUsX4CEyiyfJ4f2bz7EYurT2ZBMGrjaUhjYz6QBSEhils+kGjMN3O8NDw=="
+}

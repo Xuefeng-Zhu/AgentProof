@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import proof
+from agentproof.audit import reviewed, summary, verify_audit
 from agentproof.catalog import COMPARISON, SAMPLE_KEY, SERIES, rankings
 from agentproof.discovery import PUBLIC, discover
 from agentproof.plans import MatchError, Need, suite
@@ -26,6 +27,8 @@ app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
 reports = {verify(p, SAMPLE_KEY)["id"]: p for p in (SERIES, COMPARISON)}
 record = verify(SERIES, SAMPLE_KEY)
+audit_path = SERIES.with_name("review.json")
+audit = verify_audit(audit_path, record)
 groups = rankings([record, verify(COMPARISON, SAMPLE_KEY)])
 
 
@@ -45,6 +48,10 @@ def view(request, path, home=False):
             "public": True,
             "home": home,
             "chat_url": CHAT_URL,
+            "review": audit if path == SERIES else None,
+            "review_rows": reviewed(record, audit["nebius"]["labels"])
+            if path == SERIES
+            else [],
         },
     )
 
@@ -52,6 +59,11 @@ def view(request, path, home=False):
 @app.get("/")
 def home(request: Request):
     return view(request, SERIES, True)
+
+
+@app.get("/review.json")
+def signed_review():
+    return FileResponse(audit_path, media_type="application/json")
 
 
 @app.get("/reputation")
@@ -97,6 +109,15 @@ def replay(test):
 
 
 def lookup(need):
+    if need.strip().casefold().rstrip(".?!") in {
+        "audit translations",
+        "review translations",
+        "check translation evidence",
+        "复核译文",
+        "复核翻译",
+        "audit translations in agentproof",
+    }:
+        return summary(audit, record)
     tests = suite(need)
     test = tests[0].model_dump(exclude_none=True)
     scored = replay(test)
@@ -150,6 +171,8 @@ def lookup(need):
             lines.append(
                 "Weights · accuracy 60%, speed 20%, stability 20%. No new probes."
             )
+            lines.append(summary(audit, record).splitlines()[0])
+            lines.append("Type 'audit translations' for model timing and evidence.")
         else:
             candidates = discover(client, test["query"])
             lines = [

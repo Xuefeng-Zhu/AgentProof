@@ -4,6 +4,10 @@ AgentProof compares Fetch.ai agents using accuracy, speed and consistency. In AS
 
 [Signed three-round report](docs/translation-v1.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
 
+## Translation review preview
+
+[Review the Nebius results and time limits](docs/review.md) · [Signed receipt](docs/review.json) · [Luxor runner](release/run_audit.py)
+
 ## AgentProof v2
 
 [Chat in ASI:One](https://asi1.ai/ai/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k) · [Agentverse](https://agentverse.ai/agents/details/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k/profile) · [Signed comparison](https://agentproof-fetch.vercel.app/) · [Reputation](https://agentproof-fetch.vercel.app/reputation)

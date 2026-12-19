@@ -95,3 +95,14 @@ details[open] summary::after{content:' −'}
 #match .response:not(:empty){background:#f3f6ff;border-left:3px solid var(--blue);padding:16px 20px;margin-top:18px;color:var(--ink);line-height:1.65}
 .response strong{display:block;font-size:18px;line-height:1.35;margin-bottom:6px}
 .response a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.review{margin-top:24px;background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,26px);overflow-wrap:anywhere}
+.review h2{font-size:clamp(21px,3vw,27px);line-height:1.2}
+.review h3,.review details{margin-top:20px}
+.review p{margin-top:10px;line-height:1.5}
+.review .model{color:var(--blue);font:14px/1.6 var(--mono)}
+.deadlines,.judgment{display:grid;gap:12px;margin-top:12px}
+.deadlines{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.deadlines div{padding:16px;background:#f2f5ff;border-radius:8px}
+.deadlines strong{display:block;font-size:24px;margin:4px 0}
+.judgment{grid-template-columns:1.3fr 2fr .8fr .65fr;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+@media(max-width:700px){.judgment{grid-template-columns:1fr 1fr}}
