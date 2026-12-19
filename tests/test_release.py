@@ -32,6 +32,17 @@ def test_published_evidence(tmp_path, monkeypatch):
     )
 
 
+def test_guide_example_replays_both_time_limits():
+    guide = (index.BASE.parent / "release/profile.md").read_text(encoding="utf-8")
+    prompt = next(line[2:] for line in guide.splitlines() if line.startswith("> "))
+    for seconds, expect_winner in [(5, True), (4, False)]:
+        need = prompt.replace("5 seconds", f"{seconds} seconds")
+        test = suite(need)[0]
+        assert test.deadline_ms == seconds * 1000
+        report = index.replay(test.model_dump(exclude_none=True))
+        assert bool(report["recommended"]) is expect_winner
+
+
 def test_replay_keeps_scores_separate():
     def choose(need):
         return index.replay(suite(need)[0].model_dump(exclude_none=True))

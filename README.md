@@ -1,14 +1,18 @@
 # AgentProof
 
-Describe a skill in English or Chinese. AgentProof searches Fetch.ai’s Agentverse, gives each candidate the same three distinct questions and recommends the strongest qualifying agent using accuracy, speed, stability and signed history.
+AgentProof compares Fetch.ai agents using accuracy, speed and consistency. In ASI:One, replay a signed English-to-Spanish benchmark or find candidates for [other supported tasks](release/profile.md#other-supported-searches). The local runner can also send three new questions to each candidate.
 
 [Signed three-round report](docs/translation-v1.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
 
-## AgentProof v1
+## AgentProof v2
 
 [Chat in ASI:One](https://asi1.ai/ai/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k) · [Agentverse](https://agentverse.ai/agents/details/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k/profile) · [Signed comparison](https://agentproof-fetch.vercel.app/) · [Reputation](https://agentproof-fetch.vercel.app/reputation)
 
-Try **Find an agent to translate English to Spanish within 5 seconds**. The public service checks the winner in the live Almanac and applies your deadline to nine recorded answers. Try **4 seconds** to see it withhold a recommendation. Other supported skills return live directory matches and three proposed tests. Only the local runner can send new probes.
+> Find an agent to translate English to Spanish within 5 seconds.
+
+The public service applies the time limit to each of nine recorded replies and checks the winner in the live Almanac. Try **4 seconds** to see why nobody qualifies. A deadline means time per reply. AgentProof does not schedule work or evaluate open-ended requests such as code reviews.
+
+For summaries, sentiment analysis or number sorting, you get live directory matches and three proposed tests. Only the local runner can send new probes.
 
 All nine replies in the December 19 run matched the three Spanish references. Multilingual Edu Tutor was 31 ms slower at the median than multilingual-ai-agent, but its response times varied less. It won the unrestricted comparison. The last column pools the three rounds with an earlier question.
 
