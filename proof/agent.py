@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 from pathlib import Path
 
 from uagents import Agent, Context, Protocol
@@ -13,40 +14,68 @@ from uagents_core.contrib.protocols.chat import (
 )
 
 from .service import check, interpret
+from .workflow import Workflow, WorkflowError
 
 HELP = (
-    "I verify invoice PDF exports in a fresh browser. Try “check sample invoice” "
-    "or “check broken invoice 3 at $24.50”. Only operator-approved targets are supported."
+    "Send one public test URL and a workflow with an expected result. "
+    'Try: https://demo.proofofuse.test/tasks Enter "Oats" in "New task", click "Add", then verify "Oats" is visible. '
+    'Or try "check broken invoice". Use synthetic data only.'
 )
 chat = Protocol(spec=chat_protocol_spec)
 
 
 def answer(text):
-    if (
-        not text
-        or len(text) > 500
-        or text.lower() in {"help", "hi", "hello"}
-        or "://" in text
-    ):
+    if not text or len(text) > 3600 or text.lower() in {"help", "hi", "hello"}:
         return HELP
-    try:
-        order, planner = interpret(text)
-    except ValueError:
-        return HELP
-    if order.target == "staging" and not os.getenv("PROOF_STAGING_URL"):
-        return "No staging app is configured. " + HELP
-    receipt = check(order, planner)
-    job = receipt["job"]
-    lines = [
-        f"{receipt['verdict']} · {order.target} invoice · {receipt['backend']} browser · {receipt['ms'] / 1000:.2f}s",
-        f"{job['ref']} · {job['qty']} × ${job['price']}",
-        receipt["reason"],
-    ]
-    for c in receipt["checks"]:
-        if c["field"] == "Total" or not c["ok"]:
-            lines.append(
-                f"{c['field']} expected {c['expected']}, PDF shows {c['actual']}."
-            )
+    links = list(re.finditer(r"https?://[^\s<>]+", text, re.IGNORECASE))
+    if links:
+        if len(links) != 1:
+            return HELP
+        link = links[0]
+        url = link.group().rstrip(".,;)")
+        workflow = (text[: link.start()] + " " + text[link.end() :]).strip(" :,-–—\n")
+        workflow = re.sub(
+            r"^(?:test|check|visit|open|go to)\s*(?:and |then |$)",
+            "",
+            workflow,
+            flags=re.IGNORECASE,
+        ).strip()
+        if not workflow:
+            return HELP
+        try:
+            receipt = check(Workflow(url=url, workflow=workflow))
+        except WorkflowError as exc:
+            return str(exc)
+        except ValueError:
+            return HELP
+        lines = [
+            f"{receipt['verdict']} · Browser workflow · {receipt['ms'] / 1000:.2f}s",
+            receipt["reason"],
+        ]
+        for c in receipt["checks"]:
+            lines.append(f"{c['field']} {c['expected']}: {c['actual'][:160]}")
+        planner = receipt["planner"]
+    else:
+        if "://" in text:
+            return HELP
+        try:
+            order, planner = interpret(text)
+        except ValueError:
+            return HELP
+        if order.target == "staging" and not os.getenv("PROOF_STAGING_URL"):
+            return "No staging app is configured. " + HELP
+        receipt = check(order, planner)
+        job = receipt["job"]
+        lines = [
+            f"{receipt['verdict']} · {order.target} invoice · {receipt['backend']} browser · {receipt['ms'] / 1000:.2f}s",
+            f"{job['ref']} · {job['qty']} × ${job['price']}",
+            receipt["reason"],
+        ]
+        for c in receipt["checks"]:
+            if c["field"] == "Total" or not c["ok"]:
+                lines.append(
+                    f"{c['field']} expected {c['expected']}, PDF shows {c['actual']}."
+                )
     if planner:
         lines.append(f"Token Factory · {planner['model']} · {planner['ms']} ms")
     base = os.getenv("PROOF_PUBLIC_URL", "").rstrip("/")

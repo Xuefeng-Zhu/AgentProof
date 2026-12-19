@@ -1,0 +1,24 @@
+<section class="result {{ r.verdict|lower }}">
+<div class="row"><strong class="badge">{{ r.verdict }}</strong><small>{{ r.checks|selectattr('ok')|list|length }} / {{ r.job.steps|length }} STEPS</small></div>
+<h2>{{ r.reason }}</h2>
+<ol class="steps">
+{% for step in r.job.steps %}
+{% set c = r.checks[loop.index0] if loop.index0 < r.checks|length else none %}
+<li class="{{ 'skipped' if not c else 'wrong' if not c.ok else '' }}">
+<b>{{ loop.index }} &nbsp; {{ step.action|capitalize }}</b>
+<span>{{ step.target }}{% if step.value %} → {{ step.value }}{% endif %}</span>
+<small>{{ c.ms ~ ' ms' if c else 'Skipped' }}</small>
+{% if c and c.actual != 'Completed' %}<div>{{ c.actual }}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+<div class="links"><a href="{{ base }}trace.json">Step log ↗</a><a href="{{ base }}receipt.json">Receipt JSON ↗</a></div>
+</section>
+<div>
+{% for shot in ['after','before'] %}
+<section class="capture">
+<div class="row"><div class="dots">● ● ●</div><small>{{ shot|upper }}</small><a href="{{ base ~ shot }}.jpg" aria-label="Open {{ shot }} screenshot">↗</a></div>
+<a href="{{ base ~ shot }}.jpg"><img alt="Browser {{ shot }} the test" src="{{ base ~ shot }}.jpg"></a>
+</section>
+{% endfor %}
+</div>

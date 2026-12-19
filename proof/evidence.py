@@ -17,7 +17,21 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 from pypdf import PdfReader
 
+from .outcome import inspect_trace
+
 FILES = ("form.png", "invoice.pdf")
+
+
+def artifacts(job):
+    if job["target"] == "workflow":
+        return ("before.jpg", "after.jpg", "trace.json")
+    return FILES
+
+
+def evaluate(files, job):
+    if job["target"] == "workflow":
+        return inspect_trace(files["trace.json"], job)
+    return inspect_pdf(files["invoice.pdf"], job)
 
 
 def inspect_pdf(raw, job):
@@ -77,14 +91,14 @@ def digest(data):
 def persist(root, receipt, files):
     root.mkdir(parents=True, exist_ok=True)
     key = key_for(root)
-    receipt["sha256"] = {k: digest(files[k]) for k in FILES}
+    receipt["sha256"] = {k: digest(files[k]) for k in artifacts(receipt["job"])}
     receipt["issuer"] = key.public_key().public_bytes_raw().hex()
     body = json.dumps(receipt, indent=2, sort_keys=True).encode()
     path = root / (receipt["id"] + ".zip")
     with path.with_suffix(".tmp").open("xb") as fh, ZipFile(fh, "w") as z:
         z.writestr("receipt.json", body)
         z.writestr("signature.txt", base64.b64encode(key.sign(body)))
-        for k in FILES:
+        for k in artifacts(receipt["job"]):
             z.writestr(k, files[k])
     path.with_suffix(".tmp").replace(path)
 
@@ -96,11 +110,12 @@ def verify(path, trusted_key):
             base64.b64decode(z.read("signature.txt"), validate=True), body
         )
         data = json.loads(body)
+        files = {k: z.read(k) for k in artifacts(data["job"])}
         if data["issuer"] != trusted_key or any(
-            digest(z.read(k)) != data["sha256"][k] for k in FILES
+            digest(v) != data["sha256"][k] for k, v in files.items()
         ):
             raise ValueError("Evidence changed")
-        outcome = inspect_pdf(z.read("invoice.pdf"), data["job"])
+        outcome = evaluate(files, data["job"])
         if any(data[k] != v for k, v in outcome.items()):
             raise ValueError("Cannot reproduce verdict")
         return data

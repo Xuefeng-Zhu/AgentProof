@@ -1,5 +1,12 @@
 # ProofOfUse
 
-Check a PDF invoice export in a fresh browser. I enter a unique reference, quantity and price, download the PDF and compare all four fields including the total. Get a verdict in chat and a signed evidence bundle when the viewer is connected.
+Give me a public web app URL and describe a short workflow. I use a fresh browser and return the steps, observed result and verdict in chat. A connected viewer provides signed evidence with before and after screenshots.
 
-Try `check sample invoice` for a working demo or `check broken invoice 3 at $24.50` for a demo with a silent one-dollar error. Use `check staging invoice` only when the operator has connected an approved test app. Use synthetic data. Receipts contain the screenshot and exported file.
+Try these requests
+
+- `https://demo.proofofuse.test/tasks Add a task called "Pick up tea" and verify it appears.`
+- `https://demo.proofofuse.test/shop Select Large from Size, click Add to cart, then verify "Large notebook added".`
+
+The two demo URLs run inside ProofOfUse. Replace one with an authorized web app and use its visible labels. Include an observable result such as visible text, a page title, a URL fragment, a field value or a downloaded filename. I can also check a sample PDF export with `check broken invoice`.
+
+Use public test pages and synthetic data. Actions run live and can change the app. Keep credentials, personal information and private links out of requests. Anyone with a receipt link can read its instructions and screenshots.

@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 
 from .evidence import key_for, verify
 from .service import ROOT, Order, check
+from .workflow import Workflow, WorkflowError
 
 HERE = Path(__file__).parent
 app = FastAPI(title="ProofOfUse", docs_url=None, redoc_url=None)
@@ -62,15 +63,18 @@ def report(request: Request, rid: str):
 
 @app.get("/r/{rid}/{name}")
 def artifact(rid: str, name: str):
-    path, _ = bundle(rid)
+    path, receipt = bundle(rid)
     if name == "evidence.zip":
         return FileResponse(path, filename=f"proof-{rid}.zip")
     types = {
+        "before.jpg": "image/jpeg",
+        "after.jpg": "image/jpeg",
+        "trace.json": "application/json",
         "form.png": "image/png",
         "receipt.json": "application/json",
         "invoice.pdf": "application/pdf",
     }
-    if name not in types:
+    if name not in types or (name != "receipt.json" and name not in receipt["sha256"]):
         raise HTTPException(404)
     with ZipFile(path) as z:
         return Response(
@@ -88,7 +92,7 @@ def public_key():
 
 
 @app.post("/runs")
-def start(order: Order):
+def start(order: Workflow | Order):
     if os.getenv("PROOF_WEB_RUNS", "0") != "1":
         raise HTTPException(403, "Web runs disabled.")
     if not slots.acquire(blocking=False):
@@ -96,6 +100,8 @@ def start(order: Order):
     try:
         receipt = check(order)
         return {"url": "/r/" + receipt["id"]}
+    except WorkflowError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 - keep provider errors out of the HTTP response
         logging.getLogger(__name__).warning("Run incomplete (%s)", type(exc).__name__)
         raise HTTPException(

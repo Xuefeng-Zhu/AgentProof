@@ -1,0 +1,13 @@
+<form id="workflow" class="workflow">
+<div class="row"><h3>{{ 'Run another workflow' if r else 'New browser test' }}</h3><small>{{ backend|upper }} BROWSER</small></div>
+<label>App URL<input type="url" placeholder="https://your-app.com" autocomplete="off" name="url" maxlength="2048" required value="{{ r.job.url if generic else '' }}"></label>
+<label>What should happen?<textarea name="workflow" required maxlength="1500" rows="3" placeholder='Enter "Oats" in "New task", click "Add", then verify "Oats" appears.'>{{ r.job.workflow if generic else '' }}</textarea></label>
+<div class="row examples">
+<div>Try a demo
+<button type="button" data-example="tasks">Task list</button>
+<button type="button" data-example="shop">Shopping cart</button>
+<button type="button" data-example="fail">Failed check</button></div>
+<button class="action" type="submit">Run workflow &nbsp; →</button>
+</div>
+<div role="status">Only test apps you have permission to use. Steps run live. Use synthetic data and keep secrets out of URLs, instructions and screenshots.</div>
+</form>
