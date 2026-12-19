@@ -14,7 +14,14 @@ from fastapi.templating import Jinja2Templates
 
 from agentproof import probe
 from agentproof.plans import MatchError, Need
-from agentproof.reports import COMPARISON, SAMPLE, SAMPLE_KEY, latest, leaderboard
+from agentproof.reports import (
+    COMPARISON,
+    SAMPLE,
+    SAMPLE_KEY,
+    SERIES,
+    latest,
+    leaderboard,
+)
 
 from .evidence import key_for, verify
 from .service import ROOT, Order, check
@@ -39,7 +46,7 @@ def bundle(rid):
     path = ROOT / (rid + ".zip")
     try:
         if not path.is_file():
-            for archive in (COMPARISON, SAMPLE):
+            for archive in (SERIES, COMPARISON, SAMPLE):
                 sample = verify(archive, SAMPLE_KEY)
                 if sample["id"] == rid:
                     return archive, sample
@@ -63,7 +70,7 @@ def render(request, receipt=None, *, home=False):
     matches = {}
     if target == "comparison":
         path = ROOT / (receipt["id"] + ".zip")
-        with ZipFile(path if path.is_file() else COMPARISON) as archive:
+        with ZipFile(path if path.is_file() else bundle(receipt["id"])[0]) as archive:
             matches = {
                 p["address"]: p["match"]
                 for p in json.loads(archive.read("exchange.json"))["profiles"]
@@ -94,7 +101,7 @@ def home(request: Request):
     except (BadZipFile, InvalidSignature, ValueError, KeyError, OSError):
         raise HTTPException(409, "Unable to verify the recorded benchmark.")
     if receipt["job"]["target"] == "agentproof":
-        receipt = verify(COMPARISON, SAMPLE_KEY)
+        receipt = verify(SERIES, SAMPLE_KEY)
     return render(request, receipt, home=True)
 
 

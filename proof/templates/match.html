@@ -11,14 +11,14 @@
 {% set top=r.checks[0] %}
 <header><div class="wrap nav">
 <a class="logo" href="/"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
-<nav class="navlinks"><a href="/browser">Browser checks</a><a href="/reputation">Reputation</a>{% if not home %}<a href="/">New comparison +</a>{% endif %}</nav>
+<nav class="navlinks">{% if not public %}<a href="/browser">Browser checks</a>{% elif chat_url %}<a href="{{ chat_url }}">Chat in ASI:One ↗</a>{% endif %}<a href="/reputation">Reputation</a>{% if not home %}<a href="/">Find candidates +</a>{% endif %}</nav>
 </div></header>
 <main class="wrap">
 {% if home %}
 <div class="eyebrow">Fetch.ai &nbsp; / &nbsp; Agentverse</div>
 <h1>Find an agent that <em>delivers.</em></h1>
-<p class="lede">Describe a skill. Compare up to three agents on accuracy, speed and consistency across three different questions.</p>
-{% if local %}
+<p class="lede">{% if public %}Search Agentverse live. Try English to Spanish within 4 seconds to see which agents would pass using nine recorded replies.{% else %}Describe a skill. Compare up to three agents on accuracy, speed and consistency across three different questions.{% endif %}</p>
+{% if local or public %}
 <form id="match" method="post">
 <label for="need">What do you need an agent to do?</label>
 <div class="entry">
@@ -27,12 +27,13 @@
 </div>
 <div class="choices">
 <button type="button" data-example="Translate English customer messages into Spanish">Translation</button>
+{% if public %}<button type="button" data-example="Translate English to Spanish within 4 seconds">4 s deadline</button>{% endif %}
 <button type="button" data-example="Summarize meeting updates in a few words">Summaries</button>
 <button type="button" data-example="Extract order references and quantities as JSON">JSON extraction</button>
 <button type="button" data-example="Classify customer reviews by sentiment">Sentiment</button>
 {% if live %}<button type="submit" value="preview" class="preview">Preview candidates</button>{% endif %}
 </div>
-<p class="notice">{% if live %}Each agent receives three synthetic questions through a temporary relay. Preview only searches.{% else %}Search only. Set AGENTVERSE_API_KEY to enable live comparisons.{% endif %} {% if model %}Other skills may send your description to Nebius for planning.{% endif %} Use public data only.</p>
+<p class="notice">{% if live %}Each agent receives three synthetic questions through a temporary relay. Preview only searches.{% elif public %}Live directory search and recorded test replay. No new messages sent to candidates.{% else %}Search only. Set AGENTVERSE_API_KEY to enable live comparisons.{% endif %} {% if model %}Other skills may send your description to Nebius for planning.{% endif %} Use public data only.</p>
 <div role="status" aria-live="polite"></div>
 </form>
 {% else %}
@@ -41,7 +42,7 @@
 {% endif %}
 <section class="report">
 <div class="row">
-<div class="eyebrow">Recorded comparison &nbsp; / &nbsp; {{ r.test.query }}</div>
+<div class="eyebrow">Recorded comparison &nbsp; / &nbsp; {{ r.test.query }}{% if public and r.tests %} · English to Spanish{% endif %}</div>
 <time>{{ r.created[:10] }} &nbsp; {{ r.created[11:19] }} UTC</time>
 </div>
 {% if r.tests %}

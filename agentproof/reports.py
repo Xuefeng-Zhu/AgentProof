@@ -2,9 +2,7 @@
 
 import json
 import secrets
-from collections import defaultdict
 from datetime import UTC, datetime
-from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from cryptography.exceptions import InvalidSignature
@@ -12,11 +10,15 @@ from cryptography.exceptions import InvalidSignature
 from proof.evidence import key_for, persist, verify
 from proof.service import ROOT
 
-from .reputation import HISTORY_LIMIT, metrics, samples, skill_key
-
-SAMPLE = Path(__file__).resolve().parents[1] / "docs" / "agentproof.zip"
-COMPARISON = SAMPLE.with_name("translation.zip")
-SAMPLE_KEY = "e6f70c9c7d8eab1ddbd9868f04d1e0ccf0efbbf0f09bb67c4e44d93ffd8f0a0e"
+from .catalog import (
+    COMPARISON,  # noqa: F401
+    SAMPLE,  # noqa: F401
+    SAMPLE_KEY,
+    SERIES,
+    grouped_history,
+    rankings,
+)
+from .reputation import skill_key
 
 
 def verified_comparisons(root):
@@ -35,61 +37,18 @@ def verified_comparisons(root):
             continue
 
 
-def grouped_history(root, *, skill=None, addresses=None):
-    records = defaultdict(list)
-    for prior in verified_comparisons(root):
-        key = skill_key(prior["test"])
-        if skill is not None and key != skill:
-            continue
-        for check in prior["checks"]:
-            if check["started"] and (
-                addresses is None or check["address"] in addresses
-            ):
-                records[key, check["address"]].append(
-                    {
-                        "id": prior["id"],
-                        "name": check["name"],
-                        "created": prior["created"],
-                        "samples": samples(check),
-                    }
-                )
-    for (key, address), rows in records.items():
-        rows.sort(key=lambda r: (r["created"], r["id"]), reverse=True)
-        yield key, address, rows[:HISTORY_LIMIT]
-
-
 def history(root, test, profiles):
     addresses = {p["address"] for p in profiles}
     return {
         addr: rows
         for _, addr, rows in grouped_history(
-            root, skill=skill_key(test), addresses=addresses
+            verified_comparisons(root), skill=skill_key(test), addresses=addresses
         )
     }
 
 
 def leaderboard(root):
-    groups = defaultdict(list)
-    for key, addr, rows in grouped_history(root):
-        stats = metrics([point for row in rows for point in row["samples"]])
-        groups[key].append(
-            {"name": rows[0]["name"], "address": addr, "runs": rows, "stats": stats}
-        )
-    result = []
-    for key, agents in groups.items():
-        query, variant, _mode, source, deadline = key
-        agents.sort(key=lambda a: (-a["stats"]["score"], a["address"]))
-        result.append(
-            {
-                "query": query,
-                "variant": variant,
-                "source": source,
-                "deadline": deadline,
-                "agents": agents,
-                "latest": max(a["runs"][0]["created"] for a in agents),
-            }
-        )
-    return sorted(result, key=lambda g: g["latest"], reverse=True)
+    return rankings(verified_comparisons(root))
 
 
 def save(exchange, root=ROOT):
@@ -130,4 +89,4 @@ def latest(root=ROOT):
             raise ValueError("Invalid benchmark ID")
         path = root / (rid + ".zip")
         return verify(path, key_for(root).public_key().public_bytes_raw().hex())
-    return verify(COMPARISON, SAMPLE_KEY)
+    return verify(SERIES, SAMPLE_KEY)

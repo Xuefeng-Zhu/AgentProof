@@ -31,7 +31,24 @@ if (form) {
       })
       const result = await response.json()
       if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Check the description and try again.')
-      if (preview) {
+      if (preview && result.answer) {
+        status.className = 'response'
+        status.replaceChildren()
+        for (const [i, line] of result.answer.split('\n').entries()) {
+          const row = document.createElement(i === 0 ? 'strong' : 'div')
+          const url = line.match(/https:\/\/agentverse\.ai\/agents\/details\/agent1[a-z0-9]{59}\/profile$/)
+          if (url) {
+            row.textContent = line.slice(0, url.index)
+            const link = document.createElement('a')
+            link.href = url[0]
+            link.textContent = 'Agentverse profile ↗'
+            row.append(link)
+          } else {
+            row.textContent = line
+          }
+          status.append(row)
+        }
+      } else if (preview) {
         status.textContent = ['Preview only · No tests sent', ...result.tests.map((test, i) => (i + 1) + '. ' + test.question + (test.deadline_ms ? ' · ' + test.deadline_ms + ' ms limit' : '')),
           result.profiles.map(p => p.name).join('  ·  '), 'A live run searches again.'].join('\n')
       } else {

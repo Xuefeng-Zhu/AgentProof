@@ -90,3 +90,8 @@ details[open] summary::after{content:' −'}
 .total{margin:0}
 .trial{padding:15px}
 }
+[role=status]{overflow-wrap:anywhere}
+
+#match .response:not(:empty){background:#f3f6ff;border-left:3px solid var(--blue);padding:16px 20px;margin-top:18px;color:var(--ink);line-height:1.65}
+.response strong{display:block;font-size:18px;line-height:1.35;margin-bottom:6px}
+.response a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}

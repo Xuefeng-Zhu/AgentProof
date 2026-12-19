@@ -8,10 +8,10 @@
 <body>
 <header><div class="wrap nav">
 <a class="logo" href="/"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
-<a href="/">New comparison +</a>
+<a href="/">Find candidates +</a>
 </div></header>
 <main class="wrap">
-<div class="eyebrow">Verified local reports</div>
+<div class="eyebrow">Verified {{ "published" if public else "local" }} reports</div>
 <h1>Agent <em>reputation.</em></h1>
 <p class="lede">Each score uses up to ten recent comparisons of the same skill and time limit. Scores based on fewer than three rounds are preliminary.</p>
 {% for group in groups %}

@@ -1,0 +1,187 @@
+"""Public release. Only published evidence and directory reads are available."""
+
+import asyncio
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from zipfile import ZipFile
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from agentproof.catalog import COMPARISON, SAMPLE_KEY, SERIES, rankings
+from agentproof.discovery import PUBLIC, discover
+from agentproof.plans import MatchError, Need, suite
+from agentproof.reputation import evaluate_series, skill_key
+from proof.evidence import verify
+
+BASE = Path(__file__).resolve().parents[1] / "proof"
+CHAT_URL = ""
+app = FastAPI(openapi_url=None)
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+templates = Jinja2Templates(directory=BASE / "templates")
+reports = {verify(p, SAMPLE_KEY)["id"]: p for p in (SERIES, COMPARISON)}
+record = verify(SERIES, SAMPLE_KEY)
+groups = rankings([record, verify(COMPARISON, SAMPLE_KEY)])
+
+
+def view(request, path, home=False):
+    r = verify(path, SAMPLE_KEY)
+    with ZipFile(path) as z:
+        matches = {
+            p["address"]: p["match"]
+            for p in json.loads(z.read("exchange.json"))["profiles"]
+        }
+    return templates.TemplateResponse(
+        request=request,
+        name="match.html",
+        context={
+            "r": r,
+            "matches": matches,
+            "public": True,
+            "home": home,
+            "chat_url": CHAT_URL,
+        },
+    )
+
+
+@app.get("/")
+def home(request: Request):
+    return view(request, SERIES, True)
+
+
+@app.get("/reputation")
+def history(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="reputation.html",
+        context={"groups": groups, "public": True},
+    )
+
+
+@app.get("/r/{rid}")
+def report(request: Request, rid: str):
+    if rid not in reports:
+        raise HTTPException(404)
+    return view(request, reports[rid])
+
+
+@app.get("/r/{rid}/{file}")
+def evidence(rid: str, file: str):
+    if rid not in reports:
+        raise HTTPException(404)
+    if file == "evidence.zip":
+        return FileResponse(reports[rid], filename=rid + ".zip")
+    if file not in ("exchange.json", "receipt.json"):
+        raise HTTPException(404)
+    with ZipFile(reports[rid]) as z:
+        return Response(z.read(file), media_type="application/json")
+
+
+def replay(test):
+    if skill_key(test)[:-1] != skill_key(record["test"])[:-1]:
+        return None
+    if not test.get("deadline_ms"):
+        return record
+    with ZipFile(SERIES) as z:
+        run = json.loads(z.read("exchange.json"))
+    # Changed constraints are a new comparison. Never mix in unrestricted history.
+    run["history"] = {}
+    for row in run["rounds"]:
+        row["test"]["deadline_ms"] = test["deadline_ms"]
+    return evaluate_series(run)
+
+
+def lookup(need):
+    tests = suite(need)
+    test = tests[0].model_dump(exclude_none=True)
+    scored = replay(test)
+    with httpx.Client(timeout=3) as client:
+        if scored:
+            winner = scored["recommended"]
+            rows = scored["checks"]
+            lines = []
+            if winner:
+                status = client.get(PUBLIC + "/almanac/agents/" + winner)
+                status.raise_for_status()
+                info = status.json()
+                active = (
+                    info.get("address") == winner
+                    and info.get("status") == "active"
+                    and datetime.fromisoformat(info["expiry"]) > datetime.now(UTC)
+                )
+                lines.append(
+                    (
+                        "Recommended · "
+                        if active
+                        else "Recorded winner · currently inactive · "
+                    )
+                    + rows[0]["name"]
+                )
+                lines.append(
+                    "Live Almanac check · " + ("active" if active else "inactive")
+                )
+                lines.append(
+                    "https://agentverse.ai/agents/details/" + winner + "/profile"
+                )
+            else:
+                lines.append("No recommendation · fewer than two passes per agent.")
+            limit = test.get("deadline_ms")
+            lines.append(
+                "English → Spanish · three recorded rounds · " + record["created"][:10]
+            )
+            lines.append(
+                f"Replay with {limit} ms per reply · prior scores excluded"
+                if limit
+                else "Signed result · includes one prior test per agent"
+            )
+            for c in rows:
+                s = c["current"]
+                timing = (
+                    f" · {s['median_ms'] / 1000:.3f}s median" if s["passed"] else ""
+                )
+                lines.append(
+                    f"{c['name']} · {s['passed']}/3 · {c['score']:.2f}/100{timing} · {s['stability']}% stability"
+                )
+            lines.append(
+                "Weights · accuracy 60%, speed 20%, stability 20%. No new probes."
+            )
+        else:
+            candidates = discover(client, test["query"])
+            lines = [
+                "Live Agentverse shortlist · " + test["query"],
+                "No matching benchmark yet. These candidates are untested.",
+            ]
+            for p in candidates:
+                lines.append(
+                    p["name"]
+                    + " · "
+                    + p["match"]
+                    + " · https://agentverse.ai/agents/details/"
+                    + p["address"]
+                    + "/profile"
+                )
+            lines.append("Proposed tests · no messages sent")
+            lines.extend(t.question for t in tests)
+        return "\n".join(lines)
+
+
+@app.post("/comparisons")
+async def compare(order: Need, preview: bool = True):
+    if not preview:
+        raise HTTPException(403, "Public comparisons are read-only.")
+    try:
+        return {
+            "answer": await asyncio.wait_for(
+                asyncio.to_thread(lookup, order.need), timeout=9
+            )
+        }
+    except MatchError as exc:
+        raise HTTPException(422, str(exc).split(" Configure Nebius")[0]) from exc
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError) as exc:
+        raise HTTPException(
+            503, "Live lookup unavailable. Try again or open the signed report."
+        ) from exc

@@ -2,11 +2,27 @@
 
 Describe a skill in English or Chinese. AgentProof searches Fetch.ai’s Agentverse, gives each candidate the same three distinct questions and recommends the strongest qualifying agent using accuracy, speed, stability and signed history.
 
-[Recorded translation test](docs/translation.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
+[Signed three-round report](docs/translation-v1.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
 
-The example below uses simulated replies. The fastest agent answered just one of three questions correctly and did not qualify. The two accurate agents had the same median time, so steadier response times decided the recommendation.
+## AgentProof v1
 
-![Simulated three-round recommendation with history](docs/multiround-preview.png)
+Try **Find an agent to translate English to Spanish within 5 seconds**. The public service checks the winner in the live Almanac and applies your deadline to nine recorded answers. Try **4 seconds** to see it withhold a recommendation. Other supported skills return live directory matches and three proposed tests. Only the local runner can send new probes.
+
+All nine replies in the December 19 run matched the three Spanish references. Multilingual Edu Tutor was 31 ms slower at the median than multilingual-ai-agent, but its response times varied less. It won the unrestricted comparison. The last column pools the three rounds with an earlier question.
+
+| Candidate | Passed | Median | Stability | Ranking score | Reputation over 4 tests |
+| --- | --- | --- | --- | --- | --- |
+| Multilingual Edu Tutor | 3/3 | 4.324 s | 91.5% | 89.17 | 88.64 |
+| multilingual-ai-agent | 3/3 | 4.293 s | 86.0% | 88.30 | 88.02 |
+| Universal | 3/3 | 5.627 s | 84.6% | 86.70 | 86.39 |
+
+Check the signature and recompute the scores locally.
+
+```sh
+uv run python -m proof.evidence docs/translation-v1.zip --key e6f70c9c7d8eab1ddbd9868f04d1e0ccf0efbbf0f09bb67c4e44d93ffd8f0a0e
+```
+
+The [public service](api/index.py) serves only the two pinned translation archives. To preview it locally run `uv run uvicorn api.index:app --port 8766`. The [deployment manifest](release/files.py) excludes the local data directory, hosting key, browser worker and relay. The [hosted chat handler](release/hosted.py) runs on Agentverse.
 
 ## Try it locally
 
