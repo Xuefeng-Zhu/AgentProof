@@ -12,14 +12,15 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+import proof
 from agentproof.catalog import COMPARISON, SAMPLE_KEY, SERIES, rankings
 from agentproof.discovery import PUBLIC, discover
 from agentproof.plans import MatchError, Need, suite
 from agentproof.reputation import evaluate_series, skill_key
 from proof.evidence import verify
 
-BASE = Path(__file__).resolve().parents[1] / "proof"
-CHAT_URL = ""
+BASE = Path(proof.__file__).resolve().parent
+CHAT_URL = "https://asi1.ai/ai/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k"
 app = FastAPI(openapi_url=None)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")

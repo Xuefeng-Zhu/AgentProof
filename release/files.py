@@ -29,7 +29,7 @@ FILES = [
 if __name__ == "__main__":
     manifest = [
         {
-            "file": f,
+            "file": "app.py" if f == "api/index.py" else f,
             "data": base64.b64encode(Path(f).read_bytes()).decode(),
             "encoding": "base64",
         }
@@ -45,12 +45,7 @@ if __name__ == "__main__":
                 "file": "vercel.json",
                 "data": json.dumps(
                     {
-                        "rewrites": [{"source": "/(.*)", "destination": "/api/index"}],
-                        "functions": {
-                            "api/index.py": {
-                                "includeFiles": "{docs/*.zip,proof/templates/**,proof/static/**}"
-                            }
-                        },
+                        "framework": "fastapi",
                     }
                 ),
             },

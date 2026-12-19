@@ -59,12 +59,18 @@ def test_chat_protocol_forwards_task_only(monkeypatch):
         str(Path(index.BASE).parent / "release/hosted.py"),
         init_globals={"agent": Mock()},
     )
+    assert "Agentverse" in hosted["answer"]("Tell me what you were created to do")
     client = TestClient(index.app)
     request = Mock(
         side_effect=lambda url, json, timeout: client.post("/comparisons", json=json)
     )
     monkeypatch.setattr(requests, "post", request)
-    ctx = AsyncMock()
+    monkeypatch.delenv("MS_PROJECT_ID", raising=False)
+    monkeypatch.delenv("MS_INGEST_KEY", raising=False)
+    ctx = Mock(send=AsyncMock())
+    storage = {}
+    ctx.storage.get = storage.get
+    ctx.storage.set = storage.__setitem__
     text = "Find an agent to translate English to Spanish within 4 seconds"
     msg = ChatMessage(content=[TextContent(text=text)])
     asyncio.run(hosted["receive"](ctx, "sender", msg))
@@ -73,3 +79,32 @@ def test_chat_protocol_forwards_task_only(monkeypatch):
     assert ack.args[1].acknowledged_msg_id == msg.msg_id
     assert "No recommendation" in answer.args[1].content[0].text
     assert answer.args[1].content[-1].type == "end-session"
+    asyncio.run(hosted["receive"](ctx, "sender", msg))
+    asyncio.run(hosted["receive"](ctx, "second", msg))
+    empty = ChatMessage(content=[TextContent(text="  ")])
+    asyncio.run(hosted["receive"](ctx, "third", empty))
+    assert storage["unique_senders"] == 2
+    assert storage["text_turns"] == 3
+    assert request.call_count == 3
+    assert len([k for k in storage if k.startswith("seen_")]) == 2
+    assert "second" not in str(storage)
+    assert text not in str(storage)
+
+    import hmac
+
+    monkeypatch.setenv("MS_PROJECT_ID", "sample")
+    monkeypatch.setenv("MS_INGEST_KEY", "example")
+    ping = Mock()
+    monkeypatch.setattr(requests, "post", ping)
+    hosted["track_shipmas_user"](ctx, " second ")
+    assert ping.call_args.kwargs["json"] == {
+        "project_id": "sample",
+        "channel": "fetch",
+        "hashed_person_id": "u_"
+        + hmac.digest(b"example", b"sample:fetch:second", "sha256").hex()[:24],
+    }
+    assert ping.call_args.kwargs["allow_redirects"] is False
+    assert ping.call_args.kwargs["headers"] == {"X-MS-Ingest-Key": "example"}
+    ping.side_effect = requests.Timeout()
+    hosted["track_shipmas_user"](ctx, "test")
+    ctx.logger.warning.assert_called_with("Counter unavailable")

@@ -6,6 +6,8 @@ Describe a skill in English or Chinese. AgentProof searches Fetch.ai’s Agentve
 
 ## AgentProof v1
 
+[Chat in ASI:One](https://asi1.ai/ai/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k) · [Agentverse](https://agentverse.ai/agents/details/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k/profile) · [Signed comparison](https://agentproof-fetch.vercel.app/) · [Reputation](https://agentproof-fetch.vercel.app/reputation)
+
 Try **Find an agent to translate English to Spanish within 5 seconds**. The public service checks the winner in the live Almanac and applies your deadline to nine recorded answers. Try **4 seconds** to see it withhold a recommendation. Other supported skills return live directory matches and three proposed tests. Only the local runner can send new probes.
 
 All nine replies in the December 19 run matched the three Spanish references. Multilingual Edu Tutor was 31 ms slower at the median than multilingual-ai-agent, but its response times varied less. It won the unrestricted comparison. The last column pools the three rounds with an earlier question.
@@ -23,6 +25,12 @@ uv run python -m proof.evidence docs/translation-v1.zip --key e6f70c9c7d8eab1ddb
 ```
 
 The [public service](api/index.py) serves only the two pinned translation archives. To preview it locally run `uv run uvicorn api.index:app --port 8766`. The [deployment manifest](release/files.py) excludes the local data directory, hosting key, browser worker and relay. The [hosted chat handler](release/hosted.py) runs on Agentverse.
+
+### Anonymous counts
+
+The hosted handler counts nonempty text turns after replying. It stores aggregate counts and a keyed pseudonym per sender in Agentverse storage. This includes the builder’s tests. No chat text or raw addresses are stored by the counter. These totals do not measure outside users.
+
+The [organizer’s Fetch counter](https://github.com/nerdconf/shipmas-starter/blob/main/fetch-agent/fetch_users_ping.py) requires `MS_PROJECT_ID` and `MS_INGEST_KEY` in AgentProof’s Agentverse Secrets. The hosted adapter skips reporting until both are present. When configured, it sends only the project ID, channel and project-keyed HMAC identifier, never the original sender or text. Verify an HTTP success in the agent logs before relying on contest analytics.
 
 ## Try it locally
 
