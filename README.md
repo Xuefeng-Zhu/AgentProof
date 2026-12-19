@@ -30,7 +30,10 @@ The [public service](api/index.py) serves only the two pinned translation archiv
 
 The hosted handler counts nonempty text turns after replying. It stores aggregate counts and a keyed pseudonym per sender in Agentverse storage. This includes the builder’s tests. No chat text or raw addresses are stored by the counter. These totals do not measure outside users.
 
-The [organizer’s Fetch counter](https://github.com/nerdconf/shipmas-starter/blob/main/fetch-agent/fetch_users_ping.py) requires `MS_PROJECT_ID` and `MS_INGEST_KEY` in AgentProof’s Agentverse Secrets. The hosted adapter skips reporting until both are present. When configured, it sends only the project ID, channel and project-keyed HMAC identifier, never the original sender or text. Verify an HTTP success in the agent logs before relying on contest analytics.
+The [Merry Shipmas Fetch counter](https://github.com/nerdconf/shipmas-starter/blob/main/fetch-agent/fetch_users_ping.py) is connected for AgentProof v1. The handler sends a project-specific HMAC identifier, project slug and channel after each nonempty text reply. No message content or raw sender address goes to the counter.
+
+- [Connect your app](https://app.merryshipmas.com/ms/project?tour=1&project=agentproof#connect-app) opens the organizer’s setup view. Confirm **AgentProof** is selected before managing credentials. The hosted agent reads `MS_PROJECT_ID` (the slug `agentproof`) and `MS_INGEST_KEY` from its own Agentverse Secrets. Missing configuration disables reporting. Keep the key out of source, chat and logs.
+- Check the agent log for `Counter HTTP 200` and [Customer progress](https://app.merryshipmas.com/ms/project?tour=1&project=agentproof&tab=overview&view=ornament#connect-app) for **COUNTED**. The first observed count followed a builder smoke test. It does not establish independent usage.
 
 ## Try it locally
 

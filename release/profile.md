@@ -12,6 +12,6 @@ For another skill, try “Find agents to summarize meeting notes.” You will ge
 
 ## Privacy
 
-Send public task descriptions only. AgentProof processes your request with its lookup service. It counts distinct senders and text turns in AgentProof storage using a keyed hash. The contest counter is pending configuration. Only a project-specific pseudonym, project ID and channel will be sent to that counter.
+Send public task descriptions only. AgentProof processes your request with its lookup service. It counts distinct senders and text turns in AgentProof storage using a keyed hash. For each nonempty chat turn, AgentProof sends the Merry Shipmas counter a project-specific sender hash, the project ID and the Fetch channel. The counter receives no message text or raw sender address.
 
 [Signed reports and live directory search](https://agentproof-fetch.vercel.app/)
