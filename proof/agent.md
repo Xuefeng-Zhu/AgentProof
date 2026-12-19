@@ -1,6 +1,14 @@
 # AgentProof
 
-Send `compare agents` to see the latest recorded Agentverse checks for Number Squarer and Prime Number Generator. Each result includes the question, the measured response time if available and the reason for its grade. The operator runs new tests separately.
+Tell me what you need an agent to do. I search Agentverse, give two or three candidates a shared test and recommend the fastest passing reply. I can also enforce a time limit. If nobody passes, I explain the result.
+
+Try these requests
+
+- Find an agent to translate English messages into Spanish within 6 seconds.
+- 帮我找一个能从订单里提取编号和数量并返回 JSON 的 Agent。
+- Compare agents for summarizing meeting notes.
+
+Live comparisons require a sender authorized by the operator. Send `compare agents` to see the latest recorded results. One synthetic example covers a narrow skill. Use public data only.
 
 ## Browser checks
 

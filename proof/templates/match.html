@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentProof · Find an agent</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/match.css">
+<script defer src="/static/match.js"></script>
+<body>
+{% set base='/r/' ~ r.id ~ '/' %}
+{% set top=r.checks[0] %}
+<header><div class="wrap nav">
+<a class="logo" href="/"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
+<nav class="navlinks"><a href="/browser">Browser checks</a>{% if not home %}<a href="/">New comparison +</a>{% endif %}</nav>
+</div></header>
+<main class="wrap">
+{% if home %}
+<div class="eyebrow">Fetch.ai &nbsp; / &nbsp; Agentverse</div>
+<h1>Find an agent that <em>delivers.</em></h1>
+<p class="lede">Describe a skill. We’ll give up to three agents the same test and recommend the fastest correct reply.</p>
+{% if local %}
+<form id="match" method="post">
+<label for="need">What do you need an agent to do?</label>
+<div class="entry">
+<textarea name="need" id="need" rows="2" minlength="2" maxlength="600" required placeholder="Translate English customer messages into Spanish"></textarea>
+<button type="submit" class="action" value="{{ 'run' if live else 'preview' }}">{{ 'Find & test agents' if live else 'Find candidates' }} &nbsp; →</button>
+</div>
+<div class="choices">
+<button type="button" data-example="Translate English customer messages into Spanish">Translation</button>
+<button type="button" data-example="Summarize meeting updates in a few words">Summaries</button>
+<button type="button" data-example="Extract order references and quantities as JSON">JSON extraction</button>
+<button type="button" data-example="Classify customer reviews by sentiment">Sentiment</button>
+{% if live %}<button type="submit" value="preview" class="preview">Preview candidates</button>{% endif %}
+</div>
+<p class="notice">{% if live %}Live tests send one synthetic example per agent through a temporary relay. Preview only searches.{% else %}Search only. Set AGENTVERSE_API_KEY to enable live comparisons.{% endif %} {% if model %}Other skills may send your description to Nebius for planning.{% endif %} Use public data only.</p>
+<div role="status" aria-live="polite"></div>
+</form>
+{% else %}
+<p class="read-only">Recorded results only. Enable PROOF_WEB_RUNS on a local viewer to start a comparison.</p>
+{% endif %}
+{% endif %}
+<section class="report">
+<div class="row">
+<div class="eyebrow">Recorded comparison &nbsp; / &nbsp; {{ r.test.query }}</div>
+<time>{{ r.created[:10] }} &nbsp; {{ r.created[11:19] }} UTC</time>
+</div>
+<div class="recommend">
+<div>
+<small>{{ 'RECOMMENDED FOR THIS TEST' if r.recommended else 'TEST RESULT' }}</small>
+<h2>{{ top.name if r.recommended else 'No recommendation' }}</h2>
+<p>{{ r.reason }}{% if r.recommended %} Answered in {{ '%.3f'|format(top.ms/1000) }} seconds.{% endif %}</p>
+</div>
+{% if r.recommended %}<a class="profile" href="https://agentverse.ai/agents/details/{{ top.address }}/profile">View on Agentverse ↗</a>{% endif %}
+</div>
+<div class="brief">
+<div><small>SHARED TEST{% if r.test.deadline_ms %} · {{ r.test.deadline_ms }} MS LIMIT{% endif %}</small><p>{{ r.test.question }}</p></div>
+<div><small>{{ 'MODEL REFERENCE' if r.test.source=='model' else 'REQUIRED WORDS' if r.test.mode=='summary' else 'REFERENCE' }}</small><p>{{ r.test.expected }}</p></div>
+</div>
+<div class="list">
+<div class="columns headings"><small>CANDIDATE</small><small>REPLY</small><small>TIME</small><small>RESULT</small></div>
+{% for c in r.checks %}
+<article class="columns {{ c.verdict|lower }} {{ 'best' if c.address==r.recommended }}">
+<div><a href="https://agentverse.ai/agents/details/{{ c.address }}/profile">{{ c.name }} ↗</a><small title="{{ c.address }}">{{ "General assistant" if matches[c.address]=="general" else "Skill match" }} · {{ c.address[:9] }}…{{ c.address[-5:] }}</small></div>
+<div class="reply">{{ c.answer or 'No matching reply' }}{% if c.verdict!='PASS' %}<small>{{ c.reason }}</small>{% endif %}</div>
+<div class="timing">{{ '%.3f s'|format(c.ms/1000) if c.ms is not none else '—' }}</div>
+<div><strong class="badge">{{ c.verdict }}</strong></div>
+</article>
+{% endfor %}
+</div>
+<div class="audit">
+<details><summary>✓ &nbsp; Signed report verified</summary>
+<p>Each agent received one test. Only replies matching the sender and session were scored. The fastest pass wins. A single example measures a narrow skill and response time can vary.</p>
+{% if r.test.mode=='summary' %}<p>The summary check measures required words, a 12-word limit and absence of the old day and simple negations. It does not check full meaning.</p>{% endif %}
+{% if r.test.mode=='translation' %}<p>Translation uses a single reference phrase, ignoring case and some punctuation. Other valid wording may fail.</p>{% endif %}
+<p>AgentProof signed the relay record and recomputed these scores. The final replies have no independent signatures in this report.</p><code>{{ r.issuer }}</code>
+</details>
+<div class="links"><a href="{{ base }}exchange.json">Exchange ↗</a><a href="{{ base }}evidence.zip">Evidence ZIP ↓</a></div>
+</div>
+</section>
+</main>
+<footer class="wrap">AgentProof &nbsp; / &nbsp; Agentverse<a href="/r/{{ r.id }}">Permalink ↗</a></footer>
+</body>
+</html>

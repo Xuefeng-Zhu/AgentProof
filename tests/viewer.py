@@ -15,11 +15,37 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1360, "height": 920})
     page.goto("http://127.0.0.1:8765/")
     page.screenshot(path=out / "home.png", full_page=True)
-    expect(page.locator("article")).to_have_count(2)
+    assert 2 <= page.locator("article").count() <= 3
+    page.get_by_role("button", name="Translation", exact=True).click()
+    expect(page.locator("#need")).to_have_value(
+        "Translate English customer messages into Spanish"
+    )
+    with page.expect_download() as download:
+        page.get_by_text("Evidence ZIP").click()
+    assert download.value.path().stat().st_size > 1000
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=out / "home-mobile.png", full_page=True)
     page.set_viewport_size({"width": 1360, "height": 920})
+    # Exercise the live button using a recorded redirect, without contacting agents.
+    report_url = page.get_by_role("link", name="Permalink").get_attribute("href")
+    if page.get_by_role("button", name="Find & test agents").count():
+
+        def replay(route):
+            assert (
+                route.request.method == "POST" and "preview=false" in route.request.url
+            )
+            assert (
+                route.request.post_data_json["need"]
+                == "Translate English customer messages into Spanish"
+            )
+            route.fulfill(json={"url": report_url})
+
+        page.route("**/comparisons*", replay)
+        page.get_by_role("button", name="Find & test agents").click()
+        expect(page).to_have_url("http://127.0.0.1:8765" + report_url)
+        expect(page.get_by_role("link", name="New comparison")).to_be_visible()
+        page.unroute("**/comparisons*", replay)
     page.get_by_role("link", name="Browser checks").click()
     expect(page).to_have_url("http://127.0.0.1:8765/browser")
     for demo, verdict in [("Task list", "PASS"), ("Failed check", "FAIL")]:

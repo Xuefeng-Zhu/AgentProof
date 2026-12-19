@@ -13,13 +13,17 @@ from uagents_core.contrib.protocols.chat import (
     chat_protocol_spec,
 )
 
+from agentproof import probe
+from agentproof.compare import summary
+from agentproof.legacy import summarize
+from agentproof.plans import MatchError
 from agentproof.reports import latest
-from agentproof.score import summarize
 
 from .service import check, interpret
 from .workflow import Workflow, WorkflowError
 
 HELP = (
+    'Describe a skill, for example "Find an agent to translate English to Spanish". '
     'Ask "compare agents" for the latest recorded Agentverse results. '
     "Send one public test URL and a workflow with an expected result. "
     'Try: https://demo.proofofuse.test/tasks Enter "Oats" in "New task", click "Add", then verify "Oats" is visible. '
@@ -28,21 +32,27 @@ HELP = (
 chat = Protocol(spec=chat_protocol_spec)
 
 
-def answer(text):
+def with_evidence(text, receipt):
+    base = os.getenv("PROOF_PUBLIC_URL", "").rstrip("/")
+    link = (
+        f"Signed evidence {base}/r/{receipt['id']}"
+        if base
+        else f"Receipt {receipt['id']}"
+    )
+    return text + "\n" + link
+
+
+def answer(text, *, allow_live=False):
     if not text or len(text) > 3600 or text.lower() in {"help", "hi", "hello"}:
         return HELP
     if text.strip().lower() in {"compare agents", "agentproof", "agent report"}:
         receipt = latest()
-        base = os.getenv("PROOF_PUBLIC_URL", "").rstrip("/")
-        return (
-            summarize(receipt)
-            + "\n"
-            + (
-                f"Signed evidence {base}/r/{receipt['id']}"
-                if base
-                else f"Receipt {receipt['id']}"
-            )
+        result = (
+            "Recorded comparison · " + receipt["created"] + "\n" + summary(receipt)
+            if receipt["job"]["target"] == "comparison"
+            else summarize(receipt)
         )
+        return with_evidence(result, receipt)
     links = list(re.finditer(r"https?://[^\s<>]+", text, re.IGNORECASE))
     if links:
         if len(links) != 1:
@@ -74,6 +84,20 @@ def answer(text):
     else:
         if "://" in text:
             return HELP
+        if not re.match(
+            r"^(?:(?:check|test|verify) )?(?:sample|broken|staging)\b",
+            text,
+            re.IGNORECASE,
+        ):
+            if not allow_live:
+                return "Live comparisons are restricted to configured senders. " + HELP
+            if not 2 <= len(text) <= 600:
+                return "Describe one skill in 2 to 600 characters."
+            try:
+                receipt = probe.run(text)
+            except MatchError as exc:
+                return str(exc)
+            return with_evidence(summary(receipt), receipt)
         try:
             order, planner = interpret(text)
         except ValueError:
@@ -94,13 +118,7 @@ def answer(text):
                 )
     if planner:
         lines.append(f"Token Factory · {planner['model']} · {planner['ms']} ms")
-    base = os.getenv("PROOF_PUBLIC_URL", "").rstrip("/")
-    lines.append(
-        f"Signed evidence {base}/r/{receipt['id']}"
-        if base
-        else f"Receipt {receipt['id']}"
-    )
-    return "\n".join(lines)
+    return with_evidence("\n".join(lines), receipt)
 
 
 @chat.on_message(ChatMessage)
@@ -108,7 +126,15 @@ async def receive(ctx: Context, sender: str, msg: ChatMessage):
     await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=msg.msg_id))
     text = " ".join(c.text for c in msg.content if isinstance(c, TextContent)).strip()
     try:
-        result = await asyncio.wait_for(asyncio.to_thread(answer, text), timeout=18)
+        allowed = {
+            s.strip()
+            for s in os.getenv("AGENTPROOF_CHAT_SENDERS", "").split(",")
+            if s.strip()
+        }
+        if sender in allowed:
+            result = await asyncio.to_thread(answer, text, allow_live=True)
+        else:
+            result = await asyncio.wait_for(asyncio.to_thread(answer, text), timeout=18)
     except Exception as e:  # noqa: BLE001 - always send an inconclusive response on provider errors
         ctx.logger.warning("Check incomplete (%s)", type(e).__name__)
         result = "INCONCLUSIVE · Could not finish the check. Try again or ask for help."

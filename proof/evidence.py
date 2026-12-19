@@ -17,7 +17,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 from pypdf import PdfReader
 
-from agentproof.score import evaluate_run
+from agentproof.compare import evaluate_match
+from agentproof.legacy import evaluate_run
 
 from .outcome import inspect_trace
 
@@ -25,7 +26,7 @@ FILES = ("form.png", "invoice.pdf")
 
 
 def artifacts(job):
-    if job["target"] == "agentproof":
+    if job["target"] in {"agentproof", "comparison"}:
         return ("exchange.json",)
     if job["target"] == "workflow":
         return ("before.jpg", "after.jpg", "trace.json")
@@ -33,6 +34,8 @@ def artifacts(job):
 
 
 def evaluate(files, job):
+    if job["target"] == "comparison":
+        return evaluate_match(files["exchange.json"])
     if job["target"] == "agentproof":
         return evaluate_run(files["exchange.json"])
     if job["target"] == "workflow":

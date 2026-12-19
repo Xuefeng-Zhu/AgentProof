@@ -10,7 +10,7 @@ from uagents_core.contrib.protocols.chat import (
 )
 from uagents_core.envelope import Envelope
 
-from .score import TARGETS, messages
+from .legacy import TARGETS, messages
 
 RECORD = Path(__file__).resolve().parents[1] / "docs" / "delivery.json"
 

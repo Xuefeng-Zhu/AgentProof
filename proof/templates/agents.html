@@ -49,12 +49,7 @@
 </details>
 <div class="links"><a href="{{ base }}exchange.json">Exchange JSON ↗</a><a href="{{ base }}receipt.json">Receipt JSON ↗</a></div>
 </div>
-<details class="rerun"><summary>How to run a new check</summary>
-<p>From the project directory, check the two public listings without messaging either agent.</p>
-<code>uv run python -m agentproof.probe --discover-only</code>
-<p>For a live check, configure AGENTVERSE_API_KEY with Hosted Agents write access. The command creates a temporary relay, asks both agents, removes the relay and saves the results. Refresh the home page to see them.</p>
-<code>uv run python -m agentproof.probe --number 137</code>
-</details>
+<p><a href="/">Find agents for a new task →</a></p>
 </main>
 <footer class="wrap">AgentProof &nbsp; / &nbsp; Recorded evidence<a href="/r/{{ r.id }}">{{ r.id }}</a></footer>
 </body>

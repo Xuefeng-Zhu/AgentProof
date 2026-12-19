@@ -1,71 +1,25 @@
-"""Discover two public math agents and check real replies through a disposable relay."""
+"""Find and compare public Agentverse agents on a shared skill test."""
 
 import argparse
 import json
 import os
 import re
 import time
-from datetime import UTC, datetime
 from uuid import uuid4
 
 import httpx
 from dotenv import load_dotenv
 
+from .compare import summary
+from .discovery import ADDRESS, MAX_CANDIDATES, PUBLIC, discover
+from .plans import MatchError, plan
 from .reports import save
-from .score import TARGETS, messages, summarize
 
-HOST = "https://agentverse.ai/v1/hosting/agents"
-PUBLIC = "https://agentverse.ai/v1"
-
-
-def discover(client, address):
-    if address not in TARGETS:
-        raise ValueError("Unsupported target")
-    name = TARGETS[address]
-    r = client.post(
-        PUBLIC + "/search/agents",
-        json={
-            "search_text": name,
-            "filters": {"state": ["active"], "agent_type": ["hosted"]},
-            "limit": 20,
-        },
-    )
-    r.raise_for_status()
-    a = next((item for item in r.json()["agents"] if item["address"] == address), None)
-    if (
-        not a
-        or a["name"] != name
-        or a.get("is_effectful") is not False
-        or a["status"] != "active"
-    ):
-        raise ValueError(f"No eligible listing for {name}")
-    chat = next(
-        p
-        for p in a["protocols"]
-        if p["name"] == "AgentChatProtocol" and p["version"] == "0.3.0"
-    )
-    r = client.get(PUBLIC + "/almanac/agents/" + address)
-    r.raise_for_status()
-    info = r.json()
-    if (
-        info["address"] != address
-        or info["type"] != "hosted"
-        or info["status"] != "active"
-        or datetime.fromisoformat(info["expiry"]) <= datetime.now(UTC)
-        or chat["digest"].removeprefix("proto:") not in info["protocols"]
-        or not any(ep["url"] == PUBLIC + "/hosting/submit" for ep in info["endpoints"])
-    ):
-        raise ValueError(f"Almanac registration unavailable for {name}")
-    return {
-        "name": name,
-        "address": address,
-        "protocol": chat["version"],
-        "expiry": info["expiry"],
-    }
+HOST = PUBLIC + "/hosting/agents"
 
 
 def relay_code(requests):
-    # Only the fixed benchmark messages and public addresses go into the hosted code.
+    # Only synthetic messages and public addresses go into the hosted code.
     return (
         """from datetime import datetime
 from uuid import uuid4
@@ -105,7 +59,7 @@ agent.include(proto,publish_manifest=True)
     )
 
 
-def events(logs):
+def events(logs, questions):
     result = []
     for row in logs:
         line = row["log_entry"]
@@ -115,7 +69,13 @@ def events(logs):
             event, _ = json.JSONDecoder().raw_decode(line.split("AP_EVENT ", 1)[1])
         except ValueError:
             continue
-        if len(event) == 5 and event[1] in TARGETS and event not in result:
+        if (
+            isinstance(event, list)
+            and len(event) == 5
+            and all(isinstance(x, str) for x in event)
+            and event[1] in questions
+            and event not in result
+        ):
             result.append(event)
     return sorted(result, key=lambda e: e[3])
 
@@ -129,8 +89,10 @@ def list_owned(c):
 
 
 def temporary(c, questions):
-    if set(questions) != set(TARGETS):
-        raise ValueError("Expected both benchmark targets")
+    if not 2 <= len(questions) <= MAX_CANDIDATES or not all(
+        ADDRESS.fullmatch(a) for a in questions
+    ):
+        raise ValueError("Expected distinct Agentverse candidates")
     before = list_owned(c)
     name = "AgentProof-" + uuid4().hex[:10]
     creation = c.post(HOST, json={"name": name})
@@ -153,7 +115,10 @@ def temporary(c, questions):
             r = c.get(base + "/logs/latest")
             r.raise_for_status()
             logs = r.json()
-            observed = events(logs)
+            for event in events(logs, questions):
+                if event not in observed:
+                    observed.append(event)
+            observed.sort(key=lambda event: event[3])
             if all(
                 {e[1] for e in observed if e[0] == kind} == set(questions)
                 for kind in ("request", "reply", "ack")
@@ -172,43 +137,55 @@ def temporary(c, questions):
             print("Removed relay and verified absence", flush=True)
 
 
-def main():
-    load_dotenv()
-    args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--number", type=int, default=137)
-    args.add_argument(
-        "--discover-only",
-        action="store_true",
-        help="Check listings without creating a relay or contacting agents",
-    )
-    options = args.parse_args()
-    number = options.number
-    questions = messages(number)
-    with httpx.Client(timeout=12) as public:
-        profiles = [discover(public, a) for a in TARGETS]
-    print("Discovered", profiles, flush=True)
-    if options.discover_only:
-        return
+def shortlist(need):
+    test = plan(need)
+    with httpx.Client(timeout=7) as public:
+        candidates = discover(public, test.query)
+    return test, candidates
+
+
+def run(need, root=None):
     if not os.getenv("AGENTVERSE_API_KEY"):
-        args.error(
-            "Live checks require AGENTVERSE_API_KEY with Hosted Agents write access."
-        )
+        raise MatchError("Live comparisons require an Agentverse hosting key.")
+    test, profiles = shortlist(need)
+    questions = {p["address"]: test.question for p in profiles}
     with httpx.Client(
         timeout=15,
         headers={"Authorization": "Bearer " + os.environ["AGENTVERSE_API_KEY"]},
     ) as c:
         relay, observed = temporary(c, questions)
-    report = save(
-        {
-            "number": number,
-            "profiles": profiles,
-            "questions": questions,
-            "relay": relay,
-            "events": observed,
-        }
+    exchange = {
+        "test": test.model_dump(exclude_none=True),
+        "profiles": profiles,
+        "questions": questions,
+        "relay": relay,
+        "events": observed,
+    }
+    return save(exchange, root) if root is not None else save(exchange)
+
+
+def main():
+    load_dotenv()
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("need", help="Describe the skill to test in English or Chinese")
+    args.add_argument(
+        "--discover-only",
+        action="store_true",
+        help="Find candidates without messaging them",
     )
-    print(summarize(report))
-    print("Report /r/" + report["id"])
+    options = args.parse_args()
+    try:
+        if options.discover_only:
+            test, profiles = shortlist(options.need)
+            print(test.question)
+            for p in profiles:
+                print(p["name"], p["address"], p["match"])
+            return
+        report = run(options.need)
+        print(summary(report))
+        print("Report /r/" + report["id"])
+    except (MatchError, ValueError) as exc:
+        args.error(str(exc))
 
 
 if __name__ == "__main__":

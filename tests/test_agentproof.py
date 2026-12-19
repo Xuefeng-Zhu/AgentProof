@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agentproof import probe, reports
-from agentproof.score import PRIMES, SQUARE, TARGETS, evaluate_run, grade, messages
+from agentproof.legacy import PRIMES, SQUARE, TARGETS, evaluate_run, grade, messages
 from proof import agent, web
 from proof.evidence import verify
 
@@ -65,8 +65,8 @@ def test_answers_and_question_binding(exchange):
 def test_viewer_and_local_replay(monkeypatch, tmp_path, exchange):
     monkeypatch.setattr(web, "ROOT", tmp_path)
     client = TestClient(web.app)
-    sample = reports.latest(tmp_path)
-    assert "Both agents replied" in client.get("/").text
+    sample = verify(reports.SAMPLE, reports.SAMPLE_KEY)
+    assert "Recorded comparison" in client.get("/").text
     assert "Browser checks" in client.get("/browser").text
     local = reports.save(exchange, tmp_path)
     assert reports.latest(tmp_path) == local
@@ -79,41 +79,6 @@ def test_viewer_and_local_replay(monkeypatch, tmp_path, exchange):
         assert client.get(path + "/evidence.zip").content.startswith(b"PK")
     (tmp_path / (local["id"] + ".zip")).write_bytes(b"damaged")
     assert client.get("/").status_code == 409
-
-
-def test_discovery_rejects_stale_registration():
-    def handle(req):
-        assert "authorization" not in req.headers
-        if req.method == "POST":
-            return httpx.Response(
-                200,
-                json={
-                    "agents": [
-                        {
-                            "address": SQUARE,
-                            "name": TARGETS[SQUARE],
-                            "is_effectful": False,
-                            "status": "active",
-                            "protocols": [
-                                {
-                                    "name": "AgentChatProtocol",
-                                    "version": "0.3.0",
-                                    "digest": "proto:test",
-                                }
-                            ],
-                        }
-                    ]
-                },
-            )
-        return httpx.Response(
-            200, json={"address": SQUARE, "type": "hosted", "status": "offline"}
-        )
-
-    with (
-        httpx.Client(transport=httpx.MockTransport(handle)) as client,
-        pytest.raises(ValueError, match="Almanac"),
-    ):
-        probe.discover(client, SQUARE)
 
 
 @pytest.mark.parametrize("broken", [False, True])
