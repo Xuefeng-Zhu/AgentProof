@@ -13,10 +13,14 @@ from uagents_core.contrib.protocols.chat import (
     chat_protocol_spec,
 )
 
+from agentproof.reports import latest
+from agentproof.score import summarize
+
 from .service import check, interpret
 from .workflow import Workflow, WorkflowError
 
 HELP = (
+    'Ask "compare agents" for the latest recorded Agentverse results. '
     "Send one public test URL and a workflow with an expected result. "
     'Try: https://demo.proofofuse.test/tasks Enter "Oats" in "New task", click "Add", then verify "Oats" is visible. '
     'Or try "check broken invoice". Use synthetic data only.'
@@ -27,6 +31,18 @@ chat = Protocol(spec=chat_protocol_spec)
 def answer(text):
     if not text or len(text) > 3600 or text.lower() in {"help", "hi", "hello"}:
         return HELP
+    if text.strip().lower() in {"compare agents", "agentproof", "agent report"}:
+        receipt = latest()
+        base = os.getenv("PROOF_PUBLIC_URL", "").rstrip("/")
+        return (
+            summarize(receipt)
+            + "\n"
+            + (
+                f"Signed evidence {base}/r/{receipt['id']}"
+                if base
+                else f"Receipt {receipt['id']}"
+            )
+        )
     links = list(re.finditer(r"https?://[^\s<>]+", text, re.IGNORECASE))
     if links:
         if len(links) != 1:
@@ -108,7 +124,7 @@ def build_agent():
     if not os.getenv("PROOF_AGENT_SEED"):
         raise RuntimeError("Set PROOF_AGENT_SEED to a stable, private agent seed.")
     agent = Agent(
-        name="ProofOfUse",
+        name="AgentProof",
         seed=os.environ["PROOF_AGENT_SEED"],
         mailbox=True,
         port=int(os.getenv("PROOF_AGENT_PORT", "8001")),

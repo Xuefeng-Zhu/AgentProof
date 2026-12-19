@@ -3,15 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 {% set generic = r and r.job.target=='workflow' %}
-<title>{{ r.verdict ~ ' · ' if r else '' }}Browser checks · ProofOfUse</title>
+<title>{{ r.verdict ~ ' · ' if r else '' }}Browser checks · AgentProof</title>
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/run.js"></script>
 <body>
 {% set target = r.job.target if r else 'sample' %}
 {% set labels = {'sample':'Sample app', 'broken':'Broken sample', 'staging':'Staging app'} %}
 <header><div class="wrap nav"><a class="logo" href="/">
-<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>ProofOfUse</a>
-<div class="navlinks"><a href="/issuer">Issuer key ↗</a>{% if r and can_run %}<a href="/">New check +</a>{% endif %}</div></div></header>
+<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
+<div class="navlinks"><a href="/issuer">Issuer key ↗</a>{% if r and can_run %}<a href="/browser">New check +</a>{% endif %}</div></div></header>
 <main class="wrap">
 {% if r %}
 {% set base = '/r/' ~ r.id ~ '/' %}
@@ -43,7 +43,7 @@
 <p>Verified against this server’s public key. Download the ZIP and use a previously trusted key for independent verification. The signature authenticates the issuer’s record, not the website’s identity.</p>
 <code>{{ r.issuer }}</code><p>Receipt ID &nbsp; {{ r.id }}</p></details>
 {% else %}
-<div class="eyebrow">ProofOfUse &nbsp; / &nbsp; Browser testing</div>
+<div class="eyebrow">AgentProof &nbsp; / &nbsp; Browser testing</div>
 <div class="intro">
 <div><h1>Test a flow.<br>See the <em>proof.</em></h1>
 <p>Paste an app URL and describe what to try. Get the steps, screenshots and a signed report from a fresh browser.</p></div>
@@ -65,7 +65,7 @@
 </div>
 <div role="status">The broken sample subtracts $1 from the exported total. Both samples use synthetic data.</div>
 </form></details>
-{% elif not r %}<h3>Ask ProofOfUse in ASI:One</h3><code>https://demo.proofofuse.test/shop Click "Add to cart", then verify "Pocket notebook added".</code>{% endif %}
+{% elif not r %}<h3>Ask AgentProof in ASI:One</h3><code>https://demo.proofofuse.test/shop Click "Add to cart", then verify "Pocket notebook added".</code>{% endif %}
 </main>
-<footer class="wrap">ProofOfUse &nbsp; / &nbsp; Browser checks<span>Signed evidence</span></footer>
+<footer class="wrap">AgentProof &nbsp; / &nbsp; Browser checks<span>Signed evidence</span></footer>
 </body></html>

@@ -1,0 +1,31 @@
+.nav .action{margin:0;height:42px;padding:0 16px;font-size:14px}
+h1{font-size:clamp(44px,5.45vw,72px)}
+article.result{display:flex;flex-direction:column;align-self:stretch;padding:26px 28px}
+h2{margin:18px 0 1px;font-size:clamp(26px,2.3vw,32px)}
+.addr,footer a{align-self:start;color:var(--muted);font:13px var(--mono)}
+.exchange{border-top:1px solid var(--line);margin:21px 0;flex:1}
+.exchange small{display:block;letter-spacing:1px;margin:17px 0 6px}
+.exchange p{font-weight:600;font-size:18px;letter-spacing:-.4px}
+.reply{font:14px/1.6 var(--mono);overflow-wrap:anywhere}
+.finding{background:var(--light);color:var(--tone);padding:12px 14px;font-size:15px;border-radius:6px;font-weight:600}
+.audit{display:flex;justify-content:space-between;gap:15px;align-items:baseline;flex-wrap:wrap}
+.audit details{flex:1;min-width:min(100%,300px);max-width:715px}
+.audit .links{margin:0}
+summary{font-weight:600;color:var(--ink)}
+summary::after{content:' +';color:var(--blue)}
+details[open] summary::after{content:' −'}
+.rerun{margin-top:16px}
+@media(max-width:540px){
+ .navlinks a:first-child:not(:only-child){display:inline}
+ .navlinks{gap:8px}
+ .nav .action{font-size:11px;height:36px;padding:0 8px}
+ .navlinks a{font-size:11px}
+ .nav{gap:4px}
+ .layout{margin:22px 0;gap:16px}
+ article.result{padding:19px 16px}
+ .eyebrow{font-size:10px;letter-spacing:1px}
+ .reply{font-size:13px}
+ footer a{font-size:10px}
+}
+@media(max-width:375px){.nav{flex-wrap:wrap;height:auto;padding:10px 0;gap:8px}.navlinks{width:100%;justify-content:space-between}}
+mark{background:var(--light);color:var(--tone);font-weight:600}

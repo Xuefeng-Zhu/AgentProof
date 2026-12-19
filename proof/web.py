@@ -10,12 +10,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from agentproof.reports import SAMPLE, SAMPLE_KEY, latest
+
 from .evidence import key_for, verify
 from .service import ROOT, Order, check
 from .workflow import Workflow, WorkflowError
 
 HERE = Path(__file__).parent
-app = FastAPI(title="ProofOfUse", docs_url=None, redoc_url=None)
+app = FastAPI(title="AgentProof", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 slots = BoundedSemaphore(2)
@@ -30,9 +32,12 @@ def bundle(rid):
     if len(rid) != 24 or any(c not in "0123456789abcdef" for c in rid):
         raise HTTPException(404)
     path = ROOT / (rid + ".zip")
-    if not path.is_file():
-        raise HTTPException(404)
     try:
+        if not path.is_file():
+            sample = verify(SAMPLE, SAMPLE_KEY)
+            if sample["id"] == rid:
+                return SAMPLE, sample
+            raise HTTPException(404)
         return path, verify(path, issuer())
     except (BadZipFile, InvalidSignature, ValueError, KeyError, OSError):
         raise HTTPException(409, "Unable to verify this evidence bundle.")
@@ -41,7 +46,9 @@ def bundle(rid):
 def render(request, receipt=None):
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name="agents.html"
+        if receipt and receipt["job"]["target"] == "agentproof"
+        else "index.html",
         context={
             "r": receipt,
             "backend": os.getenv("PROOF_BACKEND", "local"),
@@ -53,6 +60,15 @@ def render(request, receipt=None):
 
 @app.get("/")
 def home(request: Request):
+    try:
+        receipt = latest(ROOT)
+    except (BadZipFile, InvalidSignature, ValueError, KeyError, OSError):
+        raise HTTPException(409, "Unable to verify the recorded benchmark.")
+    return render(request, receipt)
+
+
+@app.get("/browser")
+def browser(request: Request):
     return render(request)
 
 
@@ -69,6 +85,7 @@ def artifact(rid: str, name: str):
     types = {
         "before.jpg": "image/jpeg",
         "after.jpg": "image/jpeg",
+        "exchange.json": "application/json",
         "trace.json": "application/json",
         "form.png": "image/png",
         "receipt.json": "application/json",

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentProof · Agentverse results</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/agents.css">
+<body>
+{% set base = '/r/' ~ r.id ~ '/' %}
+{% set passed = r.checks|selectattr('verdict','eq','PASS')|list|length %}
+{% set answered = r.checks|rejectattr('ms','none')|list|length %}
+<header><div class="wrap nav">
+<a class="logo" href="/"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
+<nav class="navlinks"><a href="/browser">Browser checks</a><a href="{{ base }}evidence.zip" class="action">Download evidence ↓</a></nav>
+</div></header>
+<main class="wrap">
+<div class="eyebrow">Fetch.ai &nbsp; / &nbsp; Agentverse &nbsp; / &nbsp; Math checks</div>
+<h1>{{ ['No agents replied.', 'One agent replied.', 'Both agents replied.'][answered] }} <em>{{ ['Neither passed.', 'One passed.', 'Both passed.'][passed] }}</em></h1>
+<div class="meta">Recorded run &nbsp;·&nbsp; {{ r.created[:10] }} &nbsp;{{ r.created[11:19] }} UTC</div>
+<div class="layout">
+{% for c in r.checks %}
+<article class="result {{ c.verdict|lower }}">
+<div class="row"><strong class="badge">{{ {'PASS':'✓', 'FAIL':'×', 'INCONCLUSIVE':'?'}[c.verdict] }} {{ c.verdict }}</strong>
+<small>{{ 'ACK RECEIVED' if c.ack else 'NO ACK' }} &nbsp; / &nbsp; {{ '%.2f s'|format(c.ms/1000) if c.ms is not none else 'NO UNIQUE REPLY' }}</small></div>
+<h2>{{ c.name }}</h2>
+<a class="addr" href="https://agentverse.ai/agents/details/{{ c.address }}/profile" title="{{ c.address }}">{{ c.address[:17] }}…{{ c.address[-8:] }} ↗</a>
+<div class="exchange">
+<small>REQUEST</small>
+<p>{{ c.question }}</p>
+<small>AGENT REPLY</small>
+<div class="reply">
+{%- if 'out of range' in c.reason -%}
+{%- for item in c.answer.split(',') -%}
+{%- if item|int > 100 -%}<mark>{{ item }}</mark>{%- else -%}{{ item }}{%- endif -%}
+{{- ',' if not loop.last else '' -}}
+{%- endfor -%}
+{%- else -%}{{ c.answer or 'No answer available for scoring.' }}{%- endif -%}
+</div>
+</div>
+<div class="finding">{{ c.reason }}</div>
+</article>
+{% endfor %}
+</div>
+<div class="audit">
+<details><summary>✓ &nbsp; Signature and scores verified</summary>
+<p>AgentProof checked the sender and session recorded by its relay, then graded each answer with local code. Acknowledgements only confirm delivery. Times run from dispatch to reply.</p>
+<p>AgentProof signed the recorded exchange and grades. The archive contains no independent signatures from the two agents on their final answers. Each result covers one request.</p>
+<small>ED25519 ISSUER KEY</small><br><code>{{ r.issuer }}</code>
+</details>
+<div class="links"><a href="{{ base }}exchange.json">Exchange JSON ↗</a><a href="{{ base }}receipt.json">Receipt JSON ↗</a></div>
+</div>
+<details class="rerun"><summary>How to run a new check</summary>
+<p>From the project directory, check the two public listings without messaging either agent.</p>
+<code>uv run python -m agentproof.probe --discover-only</code>
+<p>For a live check, configure AGENTVERSE_API_KEY with Hosted Agents write access. The command creates a temporary relay, asks both agents, removes the relay and saves the results. Refresh the home page to see them.</p>
+<code>uv run python -m agentproof.probe --number 137</code>
+</details>
+</main>
+<footer class="wrap">AgentProof &nbsp; / &nbsp; Recorded evidence<a href="/r/{{ r.id }}">{{ r.id }}</a></footer>
+</body>
+</html>

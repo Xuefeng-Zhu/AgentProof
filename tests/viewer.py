@@ -15,6 +15,13 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1360, "height": 920})
     page.goto("http://127.0.0.1:8765/")
     page.screenshot(path=out / "home.png", full_page=True)
+    expect(page.locator("article")).to_have_count(2)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=out / "home-mobile.png", full_page=True)
+    page.set_viewport_size({"width": 1360, "height": 920})
+    page.get_by_role("link", name="Browser checks").click()
+    expect(page).to_have_url("http://127.0.0.1:8765/browser")
     for demo, verdict in [("Task list", "PASS"), ("Failed check", "FAIL")]:
         page.get_by_role("button", name=demo).click()
         previous = page.url
