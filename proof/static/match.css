@@ -66,3 +66,27 @@ details[open] summary::after{content:' −'}
  .report{margin-top:28px}
  .navlinks a:first-child:not(:only-child){display:none}
 }
+.total{font-size:34px;font-weight:600;letter-spacing:-1.2px;white-space:nowrap;margin-left:auto;font-variant-numeric:tabular-nums}
+.total small{letter-spacing:0}
+.rank{display:grid;grid-template-columns:2.3fr 1fr 1fr 1fr 1fr .72fr;gap:12px;padding:16px 24px 8px;align-items:center;font-weight:600;font-variant-numeric:tabular-nums}
+.rank.headings{background:#f0f2f7;padding:12px 24px}
+.rank .badge{font-size:15px}
+.breakdown{padding:0 24px 14px}
+.breakdown summary,.past{font-size:13px;font-weight:500;color:var(--blue)}
+.past{display:block;margin:6px 0}
+.formula{margin:15px 0 26px}
+.trial{margin:10px 0;border:1px solid var(--line);background:white;border-radius:9px;padding:16px 22px}
+.trial summary{color:var(--ink);font-size:16px}
+.trial summary b{font:14px var(--mono);color:var(--blue);padding-right:8px}
+.trial .columns{padding:12px 0;border-top:1px solid var(--line)}
+.trial small{display:block}
+.trial .badge{display:inline-block;max-width:100%}
+@media(max-width:860px){
+.rank{grid-template-columns:1fr 1fr 1fr;gap:14px;padding:16px}
+.rank.headings{display:none}
+.rank .identity{grid-column:1/-1}
+.rank [data-label]::before{content:attr(data-label);display:block;font:11px var(--mono);color:var(--muted);margin-bottom:6px}
+.breakdown{padding:0 16px 16px}
+.total{margin:0}
+.trial{padding:15px}
+}

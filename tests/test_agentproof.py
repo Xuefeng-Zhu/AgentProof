@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agentproof import probe, reports
-from agentproof.legacy import PRIMES, SQUARE, TARGETS, evaluate_run, grade, messages
+from agentproof.legacy import PRIMES, SQUARE, TARGETS, evaluate_run, grade
 from proof import agent, web
 from proof.evidence import verify
 
@@ -84,6 +84,9 @@ def test_viewer_and_local_replay(monkeypatch, tmp_path, exchange):
 @pytest.mark.parametrize("broken", [False, True])
 def test_relay_lifecycle(exchange, monkeypatch, broken):
     calls = []
+    batch = {address: ["one", "two", "three"] for address in TARGETS}
+    logs = [event + [str(i)] for i in range(3) for event in exchange["events"]]
+    logs.sort(key=lambda e: e[3])
     relay = exchange["relay"]
     base = probe.HOST + "/" + relay
 
@@ -100,22 +103,22 @@ def test_relay_lifecycle(exchange, monkeypatch, broken):
                 503 if broken else 200,
                 json=[
                     {"log_entry": "INFO AP_EVENT " + json.dumps(event)}
-                    for event in reversed(exchange["events"])
+                    for event in logs
                 ],
             )
         if url == base + "/code":
             script = json.loads(json.loads(req.content)["code"])[0]["value"]
             compile(script, "agent.py", "exec")
-            assert all(question in script for question in messages(137).values())
+            assert all(question in script for question in batch[SQUARE])
         return httpx.Response(200)
 
     monkeypatch.setattr(probe.time, "sleep", lambda _: None)
     with httpx.Client(transport=httpx.MockTransport(handle)) as client:
         if broken:
             with pytest.raises(httpx.HTTPStatusError):
-                probe.temporary(client, messages(137))
+                probe.temporary(client, batch)
         else:
-            assert probe.temporary(client, messages(137)) == (relay, exchange["events"])
+            assert probe.temporary(client, batch) == (relay, logs)
     assert calls[-3:] == [
         ("POST", base + "/stop"),
         ("DELETE", base),

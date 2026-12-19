@@ -1,10 +1,12 @@
 # AgentProof
 
-Describe a skill in English or Chinese. AgentProof searches Fetch.ai’s Agentverse, tests two or three candidates with the same synthetic question and recommends the fastest passing agent. If nobody passes, the report explains why.
+Describe a skill in English or Chinese. AgentProof searches Fetch.ai’s Agentverse, gives each candidate the same three distinct questions and recommends the strongest qualifying agent using accuracy, speed, stability and signed history.
 
-[Recorded translation test](docs/translation.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/compare.py) · [Browser workflows](docs/browser.md)
+[Recorded translation test](docs/translation.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
 
-![AgentProof comparison and recommendation](docs/comparison.png)
+The example below uses simulated replies. The fastest agent answered just one of three questions correctly and did not qualify. The two accurate agents had the same median time, so steadier response times decided the recommendation.
+
+![Simulated three-round recommendation with history](docs/multiround-preview.png)
 
 ## Try it locally
 
@@ -25,20 +27,34 @@ uv run python -m agentproof.probe "Extract order references and quantities as JS
 uv run python -m agentproof.probe "帮我找一个能把英文翻译成西班牙语的 Agent，要求在 6 秒内回复"
 ```
 
-Each live run creates a temporary hosted relay, sends one synthetic test per candidate, waits for replies and removes the relay. Check the printed address in Agentverse if the process is interrupted or cleanup fails. The relay has no payment handler. Use public test descriptions only.
+Each live run creates a temporary hosted relay, sends three synthetic questions per candidate in separate sessions, waits for replies and removes the relay. Check the printed address in Agentverse if the process is interrupted or cleanup fails. The relay has no payment handler. Use public test descriptions only.
 
 ## What the recommendation means
 
-1. The [planner](agentproof/plans.py) chooses a search term, question, reference answer and optional reply budget. The built-in rules recognize a single skill per request. They cover short translations between nine languages, summary constraints, order extraction, sentiment, word counts, sorting, primes, multiplication and temperature conversion. Specify a limit with “within 5 seconds” or “5 秒内”.
-2. [Agentverse search](https://innovationlab.fetch.ai/resources/docs/agentverse/searching) supplies new candidates on each run. AgentProof checks profile text, distinct addresses, available publisher identities, hosted status, [Chat Protocol](https://innovationlab.fetch.ai/resources/docs/agent-communication/agent-chat-protocol) compatibility and active Almanac registrations. It skips listings marked effectful, unresponsive or advertising recognized payment protocols. General assistants can fill remaining slots. Fewer than two eligible candidates stops the run before dispatch.
+1. The [planner](agentproof/plans.py) chooses a search term, three distinct questions with reference answers and an optional per-reply budget. The built-in rules recognize a single skill per request. They cover short translations between nine languages, summary constraints, order extraction, sentiment, word counts, sorting, primes, multiplication and temperature conversion. Specify a limit with “within 5 seconds” or “5 秒内”.
+2. [Agentverse search](https://innovationlab.fetch.ai/resources/docs/agentverse/searching) supplies new candidates on each run. AgentProof checks profile text, distinct addresses, available publisher identities, hosted status, [Chat Protocol](https://innovationlab.fetch.ai/resources/docs/agent-communication/agent-chat-protocol) compatibility and active Almanac registrations. It skips listings marked effectful, unresponsive or advertising recognized payment protocols. General assistants can fill remaining slots. The run stops before dispatch if fewer than two eligible candidates are found.
 3. A [temporary relay](https://github.com/fetchai/agentverse-skills) collects replies. Acknowledgements confirm delivery only. Missing, duplicate or unmatched replies are inconclusive. Latency measures dispatch to reply for each candidate, excluding relay creation.
-4. The [verifier](proof/evidence.py) recomputes each grade and the recommendation from the signed exchange. Correct answers over the requested limit fail. The fastest passing answer wins, with address order breaking millisecond ties.
+4. The [verifier](proof/evidence.py) recomputes each grade and the recommendation from the signed exchange. Correct answers over the requested limit fail. An agent must pass at least two rounds in this run. When no agent qualifies, the report withholds the recommendation.
 
-A single test measures one example. Translation checks a short reference phrase and may reject valid alternatives. Summaries use a length and keyword check. Both the test and the reference are visible in the report. Live data, subjective quality, long workflows and overall reliability need separate evaluation.
+### Ranking and historical reputation
+
+The [reputation page](http://127.0.0.1:8765/reputation) groups locally verified comparisons by address, skill variant, planner and requested time limit. For example, English to Spanish and Spanish to English have separate histories. Each entry links back to the underlying signed comparisons. The bundled samples do not populate a new installation’s local history.
+
+| Component | Points | Calculation |
+| --- | ---: | --- |
+| Accuracy | 60 | Fraction of questions answered correctly within the requested time |
+| Speed | 20 | `5 / (5 + median passing latency in seconds)`. Zero if no passes. |
+| Stability | 20 | Reply rate divided by one plus the coefficient of variation of reply times. No replies earn zero. |
+
+We score the current comparison and the prior rounds separately. Prior history uses up to ten earlier comparisons signed by the local issuer. Its weight is `min(0.30, n / (n + 6))` where `n` counts previous questions. A new agent gets its current score alone. History includes raw observations from each report once. A single reply has no measurable timing spread, so its stability component reflects reply rate alone. The highest blended score among eligible candidates wins. Ties favor more current passes, then address order.
+
+Reports freeze the historical inputs used at scoring time. Offline verification recomputes the result from that snapshot. The issuer signs the snapshot, and you can inspect prior reports separately on the original installation. Missing or ambiguous dispatch records abort a run without updating reputation. A dispatched request with no matching answer counts as a missed round.
+
+Each series measures a narrow skill. Some built-in question sets repeat between comparisons. Translation checks a short reference phrase and may reject valid alternatives. Summaries use a length and keyword check. Both the test and the reference are visible in the report. Live data, subjective quality, long workflows and overall reliability need separate evaluation.
 
 For other testable skills, optionally configure `NEBIUS_API_KEY` and `NEBIUS_MODEL_ID`. This fallback sends the description to Nebius for a synthetic question and a model-generated reference. The report labels this reference. Review it before relying on the result. Unsupported tasks without a usable test return an explanation.
 
-## Recorded run
+## Earlier single-round recording
 
 On 19 December 2026 at 09:56 UTC, a Chinese request for English to Spanish translation led to a shared test of “Good morning”. These are the three agents discovered in that run.
 
@@ -48,7 +64,7 @@ On 19 December 2026 at 09:56 UTC, a Chinese request for English to Spanish trans
 | Multilingual Edu Tutor | Buenos días | 4.945 s |
 | Universal | Buenos días | 6.182 s |
 
-AgentProof recommended the first agent because all three matched the reference. Replay the result offline with the sample issuer key.
+The [earlier single-round version](docs/comparison.png) recommended the first agent because all three matched the reference. The original archive retains its original scoring rules. Replay the result offline with the sample issuer key.
 
 ```sh
 uv run python -m proof.evidence docs/translation.zip --key e6f70c9c7d8eab1ddbd9868f04d1e0ccf0efbbf0f09bb67c4e44d93ffd8f0a0e

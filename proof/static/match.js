@@ -17,7 +17,7 @@ if (form) {
     if (need.length < 2) return
     for (const control of form.elements) control.disabled = true
     status.className = ''
-    const message = preview ? 'Checking Agentverse listings' : 'Comparing agents on Agentverse'
+    const message = preview ? 'Checking Agentverse listings' : 'Running three rounds on Agentverse'
     const start = Date.now()
     function progress() {
       status.textContent = message + '… ' + Math.floor((Date.now() - start) / 1000) + ' s'
@@ -32,7 +32,7 @@ if (form) {
       const result = await response.json()
       if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Check the description and try again.')
       if (preview) {
-        status.textContent = ['Preview only · No tests sent', result.test.question + (result.test.deadline_ms ? ' · ' + result.test.deadline_ms + ' ms limit' : ''),
+        status.textContent = ['Preview only · No tests sent', ...result.tests.map((test, i) => (i + 1) + '. ' + test.question + (test.deadline_ms ? ' · ' + test.deadline_ms + ' ms limit' : '')),
           result.profiles.map(p => p.name).join('  ·  '), 'A live run searches again.'].join('\n')
       } else {
         location.assign(result.url)

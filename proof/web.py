@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 from agentproof import probe
 from agentproof.plans import MatchError, Need
-from agentproof.reports import COMPARISON, SAMPLE, SAMPLE_KEY, latest
+from agentproof.reports import COMPARISON, SAMPLE, SAMPLE_KEY, latest, leaderboard
 
 from .evidence import key_for, verify
 from .service import ROOT, Order, check
@@ -108,8 +108,8 @@ def compare(request: Request, order: Need, preview: bool = False):
         raise HTTPException(429, "A comparison is already in progress.")
     try:
         if preview:
-            test, profiles = probe.shortlist(order.need)
-            return {"test": test, "profiles": profiles}
+            tests, profiles = probe.shortlist(order.need)
+            return {"tests": tests, "profiles": profiles}
         receipt = probe.run(order.need, ROOT)
         return {"url": "/r/" + receipt["id"]}
     except MatchError as exc:
@@ -132,6 +132,13 @@ def compare(request: Request, order: Need, preview: bool = False):
         )
     finally:
         match_slot.release()
+
+
+@app.get("/reputation")
+def reputation(request: Request):
+    return templates.TemplateResponse(
+        request=request, name="reputation.html", context={"groups": leaderboard(ROOT)}
+    )
 
 
 @app.get("/browser")

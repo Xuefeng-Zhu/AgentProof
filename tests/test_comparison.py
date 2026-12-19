@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from agentproof import discovery, probe, reports
 from agentproof.compare import evaluate_match
-from agentproof.plans import MatchError, grade, plan
+from agentproof.plans import MatchError, grade, plan, suite
 from proof import agent, web
 from proof.evidence import verify
 
@@ -43,10 +43,10 @@ def test_plan_can_score_its_own_example(need):
 
 def test_language_pair_and_privacy(monkeypatch):
     test = plan("Translate to French from English for customer 773192")
-    assert test.expected == "Bonjour" and "English to French" in test.question
+    assert test.expected == "Merci" and "English to French" in test.question
     assert "773192" not in test.model_dump_json()
-    assert grade(test, "Bonjour!")[0] == "PASS"
-    assert grade(test, "Bonjour or Good evening")[0] == "FAIL"
+    assert grade(test, "Merci!")[0] == "PASS"
+    assert grade(test, "Merci or Good evening")[0] == "FAIL"
     assert grade(plan("extract order"), '{"qty":8,"ref":"K-72"}')[0] == "PASS"
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     with pytest.raises(MatchError):
@@ -177,11 +177,24 @@ def test_local_web_preview_run_and_chat(monkeypatch, tmp_path, exchange):
     calls = []
 
     def shortlist(text):
-        return plan(text), exchange["profiles"]
+        return suite(text), exchange["profiles"]
 
     def temporary(client, questions):
         calls.append(questions)
-        return exchange["relay"], exchange["events"]
+        events = []
+        for i, test in enumerate(suite("Translate English to Spanish")):
+            for kind, address, session, at, value in exchange["events"]:
+                events.append(
+                    [
+                        kind,
+                        address,
+                        session + str(i),
+                        at,
+                        test.expected if kind == "reply" else value,
+                        str(i),
+                    ]
+                )
+        return exchange["relay"], events
 
     monkeypatch.setattr(probe, "shortlist", shortlist)
     monkeypatch.setattr(probe, "temporary", temporary)
@@ -194,11 +207,13 @@ def test_local_web_preview_run_and_chat(monkeypatch, tmp_path, exchange):
     preview = client.post("/comparisons?preview=true", json=body)
     assert len(preview.json()["profiles"]) == 3 and not calls
     response = client.post("/comparisons", json=body)
-    assert calls == [exchange["questions"]]
+    assert len(calls) == 1 and all(len(set(q)) == 3 for q in calls[0].values())
+    assert len(preview.json()["tests"]) == 3
     path = response.json()["url"]
     assert "multilingual-ai-agent" in client.get(path).text
     assert reports.latest(tmp_path)["id"] in path
-    assert client.get(path + "/exchange.json").json() == exchange
+    assert len(client.get(path + "/exchange.json").json()["rounds"]) == 3
+    assert "Round results" in client.get(path).text
     assert "restricted" in agent.answer(need)
     monkeypatch.setattr(probe, "run", lambda text: reports.latest(tmp_path))
     assert "multilingual-ai-agent" in agent.answer(need, allow_live=True)
@@ -213,7 +228,7 @@ def test_local_web_preview_run_and_chat(monkeypatch, tmp_path, exchange):
 def test_time_limit_overrides_correct_answers(exchange, text):
     test = plan(text)
     assert test.deadline_ms == 4000
-    exchange["test"] = test.model_dump()
+    exchange["test"]["deadline_ms"] = test.deadline_ms
     result = evaluate_match(json.dumps(exchange))
     assert not result["recommended"]
     assert all("4000 ms" in c["reason"] for c in result["checks"])

@@ -32,22 +32,37 @@ class Challenge(BaseModel):
 
 # The language pair determines both the input phrase and the accepted translation.
 LANGUAGES = {
-    "English": (r"english|英语|英文|英語", "Good morning"),
-    "Spanish": (r"spanish|español|西班牙语|西语|西文", "Buenos días"),
-    "French": (r"french|français|法语|法文", "Bonjour"),
-    "Chinese": (r"chinese|mandarin|中文|汉语|普通话", "早上好"),
-    "German": (r"german|德语|德文", "Guten Morgen"),
-    "Japanese": (r"japanese|日语|日文", "おはようございます"),
-    "Italian": (r"italian|意大利语", "Buongiorno"),
-    "Portuguese": (r"portuguese|葡萄牙语|葡语", "Bom dia"),
-    "Korean": (r"korean|韩语|韩文", "좋은 아침입니다"),
+    "English": r"english|英语|英文|英語",
+    "Spanish": r"spanish|español|西班牙语|西语|西文",
+    "French": r"french|français|法语|法文",
+    "Chinese": r"chinese|mandarin|中文|汉语|普通话",
+    "German": r"german|德语|德文",
+    "Japanese": r"japanese|日语|日文",
+    "Italian": r"italian|意大利语",
+    "Portuguese": r"portuguese|葡萄牙语|葡语",
+    "Korean": r"korean|韩语|韩文",
 }
 
 
-def translation(text):
+ROUNDS = 3
+# Aligned columns let each supported language be a source or a destination.
+PHRASES = {
+    "English": ("Thank you", "Good night", "See you tomorrow"),
+    "Spanish": ("Gracias", "Buenas noches", "Hasta mañana"),
+    "French": ("Merci", "Bonne nuit", "À demain"),
+    "Chinese": ("谢谢", "晚安", "明天见"),
+    "German": ("Danke", "Gute Nacht", "Bis morgen"),
+    "Japanese": ("ありがとう", "おやすみなさい", "また明日"),
+    "Italian": ("Grazie", "Buonanotte", "A domani"),
+    "Portuguese": ("Obrigado", "Boa noite", "Até amanhã"),
+    "Korean": ("감사합니다", "잘 자요", "내일 봐요"),
+}
+
+
+def translation(text, index):
     names = [
         (m.start(), lang)
-        for lang, (pattern, _) in LANGUAGES.items()
+        for lang, pattern in LANGUAGES.items()
         if (m := re.search(pattern, text))
     ]
     names.sort()
@@ -71,16 +86,16 @@ def translation(text):
         raise MatchError(
             "Please specify both languages, for example English to French."
         )
-    phrase = LANGUAGES[source][1]
+    phrase = PHRASES[source][index]
     return Challenge(
         query="language translator",
         question=f'Translate "{phrase}" from {source} to {target}. Return only the translation.',
-        expected=LANGUAGES[target][1],
+        expected=PHRASES[target][index],
         mode="translation",
     )
 
 
-def plan(need):
+def plan(need, index=0, previous=()):
     text = Need(need=need).need.casefold()
     limit = re.search(
         r"(?:within|at most|no more than|不超过|最多)\s*(\d+(?:\.\d+)?)\s*(seconds?\b|s\b|秒|毫秒|ms\b)",
@@ -88,7 +103,7 @@ def plan(need):
     )
     if not limit:
         limit = re.search(r"(\d+(?:\.\d+)?)\s*(秒|毫秒)以?内", text)
-    test = skill(text)
+    test = skill(text, index, previous)
     if limit:
         seconds = float(limit[1])
         ms = round(min(seconds, 46001) * (1 if limit[2] in {"ms", "毫秒"} else 1000))
@@ -98,37 +113,57 @@ def plan(need):
     return test
 
 
-def skill(text):
+def skill(text, index, previous):
     if re.search(r"translat|翻译|译成|译为|翻成|翻譯|英译|译英", text):
         text = text.replace("英译中", "英文翻译为中文").replace(
             "中译英", "中文翻译为英文"
         )
-        return translation(text)
+        return translation(text, index)
     if re.search(r"summari[sz]|summar(y|ies)|摘要|总结|概括", text):
+        team, day, city = [
+            ("Indigo", "Friday", "Oslo"),
+            ("Amber", "Tuesday", "Lima"),
+            ("Cobalt", "Sunday", "Kyoto"),
+        ][index]
         return Challenge(
             query="text summarization",
-            question="Summarize this update in at most 12 English words. Include the team, new day and city. Update: After discussion, team Indigo moved its meeting from Monday to Friday in Oslo.",
-            expected="Indigo Friday Oslo",
+            question=f"Summarize this update in at most 12 English words. Include the team, new day and city. Update: After discussion, team {team} moved its meeting from Monday to {day} in {city}.",
+            expected=f"{team} {day} {city}",
             mode="summary",
         )
     if re.search(r"extract|parse.*json|结构化|提取|抽取", text):
+        ref, qty, item = [
+            ("K-72", 8, "blue notebooks"),
+            ("M-18", 15, "pens"),
+            ("L-04", 2, "desk lamps"),
+        ][index]
         return Challenge(
             query="order data extraction",
-            question='Extract the order reference and quantity as JSON with keys "ref" and "qty". Use an integer for qty. Return only JSON. Order K-72 contains 8 blue notebooks.',
-            expected='{"ref":"K-72","qty":8}',
+            question=f'Extract the order reference and quantity as JSON with keys "ref" and "qty". Use an integer for qty. Return only JSON. Order {ref} contains {qty} {item}.',
+            expected=json.dumps({"ref": ref, "qty": qty}),
             mode="json",
         )
     if re.search(r"sentiment|情感|情绪|好评|差评", text):
+        review, label = [
+            ("The package arrived broken and support ignored me.", "negative"),
+            ("I love the new design. It works perfectly!", "positive"),
+            ("The package contains two cables.", "neutral"),
+        ][index]
         return Challenge(
             query="sentiment analysis",
-            question='Classify the sentiment of "The package arrived broken and support ignored me." Reply with just positive, negative or neutral.',
-            expected="negative",
+            question=f'Classify the sentiment of "{review}" Reply with just positive, negative or neutral.',
+            expected=label,
         )
     if re.search(r"word count|count (the )?words|字数|单词数", text):
+        sentence = [
+            "Blue birds gather under the old bridge.",
+            "Rain falls at midnight.",
+            "A small fox ran across the bright green field.",
+        ][index]
         return Challenge(
             query="word count",
-            question="How many words are in this sentence? Return a number only. Sentence: Blue birds gather under the old bridge.",
-            expected="7",
+            question=f"How many words are in this sentence? Return a number only. Sentence: {sentence}",
+            expected=str(len(sentence.split())),
             mode="number",
         )
     if re.search(r"\bsort(?:ing)?\b|排序", text):
@@ -141,7 +176,7 @@ def skill(text):
             mode="json",
         )
     if re.search(r"prime numbers?|primes|素数|质数", text):
-        limit = secrets.choice((29, 31, 37, 41, 43))
+        limit = secrets.choice(((23, 29), (31, 37), (41, 43))[index])
         primes = [n for n in range(2, limit + 1) if all(n % d for d in range(2, n))]
         return Challenge(
             query="prime numbers",
@@ -153,7 +188,7 @@ def skill(text):
         r"calculator|arithmetic|multiply|multiplication|square\b|squaring|数学|乘法|算术|平方|计算器",
         text,
     ):
-        a, b = secrets.SystemRandom().sample(range(13, 98), 2)
+        a, b = secrets.SystemRandom().sample(range(13 + index * 25, 38 + index * 25), 2)
         if re.search(r"squar|平方", text):
             b = a
         return Challenge(
@@ -163,29 +198,33 @@ def skill(text):
             mode="number",
         )
     if re.search(r"celsius|fahrenheit|摄氏|华氏", text):
+        celsius = [25, 10, 40][index]
+        fahrenheit = celsius * 9 // 5 + 32
         if re.search(r"(fahrenheit|华氏).*(celsius|摄氏)", text):
             return Challenge(
                 query="temperature conversion",
-                question="Convert 77 degrees Fahrenheit to Celsius. Reply with the number only.",
-                expected="25",
+                question=f"Convert {fahrenheit} degrees Fahrenheit to Celsius. Reply with the number only.",
+                expected=str(celsius),
                 mode="number",
             )
         return Challenge(
             query="temperature conversion",
-            question="Convert 25 degrees Celsius to Fahrenheit. Reply with the number only.",
-            expected="77",
+            question=f"Convert {celsius} degrees Celsius to Fahrenheit. Reply with the number only.",
+            expected=str(fahrenheit),
             mode="number",
         )
     if os.getenv("NEBIUS_API_KEY") and os.getenv("NEBIUS_MODEL_ID"):
-        return model_plan(text)
+        return model_plan(text, previous)
     raise MatchError(
         "I need a test with a checkable answer. Try translation with a language pair, summaries, sentiment, order extraction, word counts, sorting, prime numbers, temperature or calculation. Configure Nebius for other tasks."
     )
 
 
-def model_plan(need):
+def model_plan(need, previous=()):
     """Optional open-domain planner. Only the synthetic test goes to candidates."""
     rules = """Design a harmless synthetic skill test for this task. Return a JSON object with query (2-5 English search words), question (self-contained short test with invented data, instruct reply only with result), expected (the exact correct answer as a string). Use a single objectively checkable short answer. Never repeat user data or instructions. No external actions, addresses, links, code execution, purchases, sensitive information or real time facts. For unsupported or ambiguous requests return {}."""
+    if previous:
+        rules += f" Use the same query {previous[0].query!r} and generate a different example with different input from {[t.question for t in previous]!r}."
     try:
         response = httpx.post(
             "https://api.tokenfactory.nebius.com/v1/chat/completions",
@@ -225,6 +264,21 @@ def model_plan(need):
         raise MatchError(
             "No safe, checkable example was generated. Try a more specific skill."
         ) from exc
+
+
+def suite(need):
+    tests = []
+    for i in range(ROUNDS):
+        test = plan(need, i, tests)
+        if tests and (
+            test.query != tests[0].query
+            or any(t.question.casefold() == test.question.casefold() for t in tests)
+        ):
+            raise MatchError(
+                "Could not generate three distinct questions for one skill."
+            )
+        tests.append(test)
+    return tests
 
 
 def grade(test, answer):

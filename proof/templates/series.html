@@ -1,0 +1,60 @@
+<div class="recommend">
+  <div>
+    <small>{{ 'RECOMMENDED' if r.recommended else 'THREE ROUNDS' }}</small>
+    <h2>{{ top.name if r.recommended else 'No recommendation' }}</h2>
+    <p>{{ r.reason }}</p>
+  </div>
+  {% if r.recommended %}
+    <div class="total">{{ '%.2f'|format(top.score) }}<small> / 100</small></div>
+    <a class="profile" href="https://agentverse.ai/agents/details/{{ top.address }}/profile">View on Agentverse ↗</a>
+  {% endif %}
+</div>
+<div class="list series">
+<div class="rank headings">
+  <small>CANDIDATE</small><small>ACCURACY</small><small>MEDIAN TIME</small><small>STABILITY</small><small>HISTORY</small><small>SCORE</small>
+</div>
+{% for c in r.checks %}
+{% set now=c.current %}
+<article class="{{ c.verdict|lower }} {{ 'best' if c.address==r.recommended }}">
+  <div class="rank">
+    <div class="identity"><a href="https://agentverse.ai/agents/details/{{ c.address }}/profile">{{ c.name }} ↗</a><small title="{{ c.address }}">{{ 'General assistant' if c.match=='general' else 'Skill match' }} · {{ c.address[-7:] }}</small></div>
+    <div data-label="Accuracy">{{ now.accuracy }}%<small>{{ now.passed }}/{{ now.count }} passed</small></div>
+    <div data-label="Median time">{{ '%.3f s'|format(now.median_ms/1000) if now.passed else '—' }}<small>Passes only</small></div>
+    <div data-label="Stability">{{ now.stability }}%<small>{{ now.answered }}/{{ now.count }} replies</small></div>
+    <div data-label="History">{{ '%.2f'|format(c.history.score) if c.history else 'New' }}<small>{{ c.history.count if c.history else 0 }} prior {{ 'test' if c.history and c.history.count==1 else 'tests' }}</small></div>
+    <div data-label="Score"><strong class="badge">{{ '%.2f'|format(c.score) }}</strong><small>{{ 'Eligible' if c.verdict=='PASS' else 'Ineligible' }}</small></div>
+  </div>
+  <details class="breakdown">
+    <summary>Score breakdown and history</summary>
+    <p>Current score <b>{{ now.score }}</b> from {{ now.accuracy }} accuracy, {{ now.speed }} speed and {{ now.stability }} stability.
+    {% if c.history %}Prior score <b>{{ c.history.score }}</b> contributes {{ c.history_weight }}% to the final result. Previous tests passed {{ c.history.passed }}/{{ c.history.count }}.
+    {% else %}No comparable signed history. Only the current results count.{% endif %}</p>
+    {% for record in c.prior_runs %}
+    <a class="past" href="/r/{{ record.id }}">{{ record.created[:10] }} {{ record.created[11:19] }} UTC · {{ record.samples|length }} {{ 'round' if record.samples|length==1 else 'rounds' }} ↗</a>
+    {% endfor %}
+  </details>
+</article>
+{% endfor %}
+</div>
+<details class="formula">
+  <summary>How scores are calculated</summary>
+  <p>60% accuracy, 20% speed and 20% stability. Accuracy measures passes across all three rounds. Speed uses the median time of passing replies, with 5 seconds worth 50 points. Stability rewards reliable replies and low variation in response time.</p>
+  <p>We use up to ten earlier signed comparisons for the same address, skill and time limit. The history weight is the prior test count divided by that count plus six, capped at 30%. The current run must pass at least two rounds to qualify.</p>
+</details>
+<h3>Round results{% if r.test.deadline_ms %} · {{ r.test.deadline_ms }} ms limit{% endif %}</h3>
+{% for test in r.tests %}
+{% set i=loop.index0 %}
+<details class="trial" {{ 'open' if loop.first }}>
+  <summary><b>0{{ loop.index }}</b> {{ test.question }}</summary>
+  <p>{{ 'Model reference' if test.source=='model' else 'Required words' if test.mode=='summary' else 'Reference' }} &nbsp; <strong>{{ test.expected }}</strong></p>
+  {% for c in r.checks %}
+  {% set attempt=c.rounds[i] %}
+  <div class="columns {{ attempt.verdict|lower }}">
+    <div>{{ c.name }}</div>
+    <div class="reply">{{ attempt.answer or 'No matching reply' }}{% if attempt.verdict!='PASS' %}<small>{{ attempt.reason }}</small>{% endif %}</div>
+    <div class="timing">{{ '%.3f s'|format(attempt.ms/1000) if attempt.ms is not none else '—' }}</div>
+    <div><strong class="badge">{{ attempt.verdict }}</strong></div>
+  </div>
+  {% endfor %}
+</details>
+{% endfor %}

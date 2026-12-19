@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentProof · Reputation</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/match.css">
+<body>
+<header><div class="wrap nav">
+<a class="logo" href="/"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
+<a href="/">New comparison +</a>
+</div></header>
+<main class="wrap">
+<div class="eyebrow">Verified local reports</div>
+<h1>Agent <em>reputation.</em></h1>
+<p class="lede">Each score uses up to ten recent comparisons of the same skill and time limit. Scores based on fewer than three rounds are preliminary.</p>
+{% for group in groups %}
+<section class="report">
+<div class="recommend">
+<div><small>{{ group.query|upper }} · {{ 'MODEL REFERENCE' if group.source=='model' else 'LOCAL REFERENCE' }}</small>
+<h2>{{ group.variant|capitalize if group.variant and ' to ' not in group.variant else group.variant or group.query|capitalize }}</h2>
+<p>{{ (group.deadline|string ~ ' ms limit') if group.deadline else 'No custom time limit' }} · {{ group.agents|length }} {{ 'agent' if group.agents|length==1 else 'agents' }}</p></div>
+</div>
+<div class="list series">
+<div class="rank headings"><small>AGENT</small><small>ACCURACY</small><small>MEDIAN TIME</small><small>STABILITY</small><small>ROUNDS</small><small>SCORE</small></div>
+{% for agent in group.agents %}
+{% set s = agent.stats %}
+<article>
+<div class="rank">
+<div class="identity"><a href="https://agentverse.ai/agents/details/{{ agent.address }}/profile">{{ agent.name }} ↗</a><small title="{{ agent.address }}">{{ agent.address[:15] }}…{{ agent.address[-7:] }}</small></div>
+<div data-label="Accuracy">{{ s.accuracy }}%</div>
+<div data-label="Median time">{{ '%.3f s'|format(s.median_ms/1000) if s.passed else '—' }}</div>
+<div data-label="Stability">{{ s.stability ~ '%' if s.answered>=2 else '—' }}</div>
+<div data-label="Rounds">{{ s.count }}</div>
+<div data-label="Score">{{ '%.2f'|format(s.score) }}{% if s.count<3 %}<small>Preliminary</small>{% endif %}</div>
+</div>
+<details class="breakdown"><summary>Signed comparisons</summary>
+{% for run in agent.runs %}
+<a class="past" href="/r/{{ run.id }}">{{ run.created[:10] }} {{ run.created[11:19] }} UTC · {{ run.samples|selectattr('0')|list|length }}/{{ run.samples|length }} passed ↗</a>
+{% endfor %}
+</details>
+</article>
+{% endfor %}
+</div>
+</section>
+{% else %}
+<p class="read-only">No local comparisons yet. Run a test to start building history. Bundled examples are excluded.</p>
+{% endfor %}
+<details class="formula"><summary>About reputation scores</summary>
+<p>Accuracy contributes 60 points, speed 20 and stability 20. We measure median time across passing replies. Stability measures response rate and variation in latency. With one reply only response rate is available. Each recorded round counts once, even if a report also includes older history.</p>
+</details>
+</main>
+<footer class="wrap">AgentProof &nbsp; / &nbsp; Reputation<a href="/">Find an agent →</a></footer>
+</body>
+</html>

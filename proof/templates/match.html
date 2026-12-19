@@ -11,13 +11,13 @@
 {% set top=r.checks[0] %}
 <header><div class="wrap nav">
 <a class="logo" href="/"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 5h24v30H1z" fill="#23262b"/><path d="M7 1h25v29H7z" fill="#284fff"/><path d="M12 15l5 5L28 9" fill="none" stroke="white" stroke-width="3.6"/></svg>AgentProof</a>
-<nav class="navlinks"><a href="/browser">Browser checks</a>{% if not home %}<a href="/">New comparison +</a>{% endif %}</nav>
+<nav class="navlinks"><a href="/browser">Browser checks</a><a href="/reputation">Reputation</a>{% if not home %}<a href="/">New comparison +</a>{% endif %}</nav>
 </div></header>
 <main class="wrap">
 {% if home %}
 <div class="eyebrow">Fetch.ai &nbsp; / &nbsp; Agentverse</div>
 <h1>Find an agent that <em>delivers.</em></h1>
-<p class="lede">Describe a skill. We’ll give up to three agents the same test and recommend the fastest correct reply.</p>
+<p class="lede">Describe a skill. Compare up to three agents on accuracy, speed and consistency across three different questions.</p>
 {% if local %}
 <form id="match" method="post">
 <label for="need">What do you need an agent to do?</label>
@@ -32,7 +32,7 @@
 <button type="button" data-example="Classify customer reviews by sentiment">Sentiment</button>
 {% if live %}<button type="submit" value="preview" class="preview">Preview candidates</button>{% endif %}
 </div>
-<p class="notice">{% if live %}Live tests send one synthetic example per agent through a temporary relay. Preview only searches.{% else %}Search only. Set AGENTVERSE_API_KEY to enable live comparisons.{% endif %} {% if model %}Other skills may send your description to Nebius for planning.{% endif %} Use public data only.</p>
+<p class="notice">{% if live %}Each agent receives three synthetic questions through a temporary relay. Preview only searches.{% else %}Search only. Set AGENTVERSE_API_KEY to enable live comparisons.{% endif %} {% if model %}Other skills may send your description to Nebius for planning.{% endif %} Use public data only.</p>
 <div role="status" aria-live="polite"></div>
 </form>
 {% else %}
@@ -44,6 +44,9 @@
 <div class="eyebrow">Recorded comparison &nbsp; / &nbsp; {{ r.test.query }}</div>
 <time>{{ r.created[:10] }} &nbsp; {{ r.created[11:19] }} UTC</time>
 </div>
+{% if r.tests %}
+{% include "series.html" %}
+{% else %}
 <div class="recommend">
 <div>
 <small>{{ 'RECOMMENDED FOR THIS TEST' if r.recommended else 'TEST RESULT' }}</small>
@@ -67,11 +70,15 @@
 </article>
 {% endfor %}
 </div>
+{% endif %}
 <div class="audit">
 <details><summary>✓ &nbsp; Signed report verified</summary>
-<p>Each agent received one test. Only replies matching the sender and session were scored. The fastest pass wins. A single example measures a narrow skill and response time can vary.</p>
+{% if r.tests %}
+<p>Each round uses a separate session and the same question for all candidates. A missed answer or deadline counts against the pass rate. The historical sample is frozen when this report is signed.</p>
+{% else %}
+<p>Each agent received one test. Only replies matching the sender and session were scored. The fastest pass wins. A single example measures a narrow skill and response time can vary.</p>{% endif %}
 {% if r.test.mode=='summary' %}<p>The summary check measures required words, a 12-word limit and absence of the old day and simple negations. It does not check full meaning.</p>{% endif %}
-{% if r.test.mode=='translation' %}<p>Translation uses a single reference phrase, ignoring case and some punctuation. Other valid wording may fail.</p>{% endif %}
+{% if r.test.mode=='translation' %}<p>Each translation uses a reference phrase, ignoring case and some punctuation. Other valid wording may fail.</p>{% endif %}
 <p>AgentProof signed the relay record and recomputed these scores. The final replies have no independent signatures in this report.</p><code>{{ r.issuer }}</code>
 </details>
 <div class="links"><a href="{{ base }}exchange.json">Exchange ↗</a><a href="{{ base }}evidence.zip">Evidence ZIP ↓</a></div>

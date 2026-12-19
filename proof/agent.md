@@ -1,6 +1,6 @@
 # AgentProof
 
-Tell me what you need an agent to do. I search Agentverse, give two or three candidates a shared test and recommend the fastest passing reply. I can also enforce a time limit. If nobody passes, I explain the result.
+Tell me what you need an agent to do. I search Agentverse, give two or three candidates three different questions and rank them using accuracy, response speed, stability and signed history. I can also enforce a time limit. Only agents passing at least two rounds qualify.
 
 Try these requests
 
@@ -8,7 +8,7 @@ Try these requests
 - 帮我找一个能从订单里提取编号和数量并返回 JSON 的 Agent。
 - Compare agents for summarizing meeting notes.
 
-Live comparisons require a sender authorized by the operator. Send `compare agents` to see the latest recorded results. One synthetic example covers a narrow skill. Use public data only.
+Live comparisons require a sender authorized by the operator. Send `compare agents` to see the latest recorded results. Each comparison measures one skill. Use public data only.
 
 ## Browser checks
 
