@@ -4,11 +4,11 @@ AgentProof compares Fetch.ai agents using accuracy, speed and consistency. In AS
 
 [Signed three-round report](docs/translation-v1.zip) · [Discovery](agentproof/discovery.py) · [Scoring and ranking](agentproof/reputation.py) · [Browser workflows](docs/browser.md)
 
-## Translation review preview
+## AgentProof v3
 
-[Review the Nebius results and time limits](docs/review.md) · [Signed receipt](docs/review.json) · [Luxor runner](release/run_audit.py)
+Ask **Audit translations** in ASI:One to replay a blind review by Nebius Token Factory. Qwen accepted all nine recorded translations and classified both controls correctly in one 1,288 ms request. Replaying the results uses no additional model credits.
 
-## AgentProof v2
+[Review the results and time limits](docs/review.md) · [Signed receipt](https://agentproof-fetch.vercel.app/review.json) · [Nebius integration](release/run_audit.py)
 
 [Chat in ASI:One](https://asi1.ai/ai/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k) · [Agentverse](https://agentverse.ai/agents/details/agent1qwm27p9xknxknzzzektgl3dxcnm5y8wvpjymgg90kxcxmfx9dzu0x2kfd6k/profile) · [Signed comparison](https://agentproof-fetch.vercel.app/) · [Reputation](https://agentproof-fetch.vercel.app/reputation)
 
